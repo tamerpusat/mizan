@@ -38,6 +38,7 @@ geçiyor.
 | Bir hata yüzünden ödemenin yalnızca yarısı yazılır | PostgreSQL her commit'te kayıtları topluyor, toplam sıfır değilse reddediyor | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
 | Biri SQL ile geçmişi değiştirir | Trigger'lar defterde değişikliğe ve silmeye izin vermiyor | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
 | Uygulama, alıcıya haber veremeden çöker | Haber ödemeyle birlikte kaydediliyor. Arka plandaki işçi onu iletiyor, başaramazsa yeniden deniyor | [`OutboxTests`](tests/Mizan.IntegrationTests/Outbox/OutboxTests.cs) |
+| Herkes aynı anda ödeme yapar ve kimse yanıt alamaz | Uygulama yalnızca kısa sürede bitirebileceği kadar işi alıyor, diğerlerine hemen "bir saniye sonra yeniden dene" diyor | [`OverloadTests`](tests/Mizan.IntegrationTests/Api/OverloadTests.cs), [yük testi](load/README.md) |
 
 Bir gün yine de bir şey ters giderse gözden kaçmaz. Yönetim ekranı bütün defteri toplayıp her bakiyeyle
 karşılaştırıyor:
@@ -77,7 +78,7 @@ Bu yüzden bir handler'da yalnızca kendi işi var. Koda
 bir fikir.
 
 Neden böyle yapıldığı, başka hangi yolların olduğu ve seçilen yolun bedeli
-[on bir kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
+[on iki kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
 
 ## Şu anda ne yapıyor?
 
@@ -89,8 +90,28 @@ Bu komut Grafana'yı da başlatıyor: <http://localhost:3000>. Pano, ödemelerin
 reddedildiğini ve haberlerin ne kadar geciktiğini gösteriyor. *How long a payment takes* grafiğindeki her nokta bir
 ödeme ve tıklayınca o ödemenin izini açıyor: alıcısına giden habere kadar, sorgu sorgu.
 
-Altı alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
+![6 ms süren bir ödemenin izi: sorguları ve alıcısına giden haber](docs/images/trace.png)
+
+Yedi alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
 bölümü var. Ölçümler OpenTelemetry ile yapılıyor, yani Grafana'nın yerine başka herhangi bir ürün de geçebilir.
+
+## Ne kadar yük kaldırıyor?
+
+[Yük testi](load/README.md) (belgesi İngilizce) yüzlerce müşteriye aynı anda ödeme yaptırıyor, sonra her bakiyeyi
+tek tek kontrol ediyor. İlk sürüm bu testten sağ çıkamadı. Neyin yanlış olduğunu ve o günden beri neyin değiştiğini
+[12 numaralı karar kaydı](docs/adr/0012-load-test.md) anlatıyor:
+
+| | İlk sürüm | Şimdi |
+|---|---|---|
+| Bir şeyler aksayana kadar saniyedeki ödeme sayısı | 180 | 400 |
+| Saniyede 100 ödemede, ödemelerin %95'inin bittiği süre | 17 ms | 8 ms |
+| Saniyede 600 ödeme gelirse | Herkes on saniyeden uzun bekliyor | Yanıtların %95'i 0,25 saniyede geliyor. Fazla gelenlerden hemen, bir saniye sonra yeniden denemeleri isteniyor |
+| On saniyede 300 kişi kaydolursa | Diğerlerinin ödemeleri beş saniye sürüyor | Diğerlerinin ödemeleri 13 ms sürüyor |
+
+Bütün iş dört işlemci çekirdeğine düştü: uygulama, PostgreSQL, Grafana ve yük testinin kendisi. Yük, bazı istekler
+geri çevrilene kadar artarken pano böyle görünüyor:
+
+![Saniyede 442 ödemede pano: ödemelerin %95'i 88 ms'den kısa sürüyor](docs/images/dashboard.png)
 
 ## Testler
 
@@ -98,8 +119,8 @@ bölümü var. Ölçümler OpenTelemetry ile yapılıyor, yani Grafana'nın yeri
 |---|---|---|
 | Birim testleri | 73 | hiçbir şey |
 | Katmanları birbirinden ayrı tutan mimari testleri | 15 | hiçbir şey |
-| Gerçek PostgreSQL ile entegrasyon testleri | 56 | Docker |
-| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 46 | Docker ve Java 21 |
+| Gerçek PostgreSQL ile entegrasyon testleri | 63 | Docker |
+| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 48 | Docker ve Java 21 |
 
 İlk üçünü .NET 10 SDK ile şu komut çalıştırıyor:
 
@@ -109,7 +130,7 @@ dotnet test
 
 [Uçtan uca testler](e2e/README.md) (belgesi İngilizce) ekranları onaylanmış resimlerle karşılaştırıyor,
 erişilebilirliği denetliyor ve ödemenin tam ortasında bağlantıyı koparıyor. GitHub Actions her push'ta hepsini
-çalıştırıyor.
+çalıştırıyor, yük testinin küçük bir sürümünü de.
 
 ## Eksikler
 

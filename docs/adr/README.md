@@ -15,3 +15,4 @@ Each record says what was decided, why, what else was possible, and what it cost
 | [0009](0009-codes-and-texts.md) | The server sends codes, the browser speaks the language |
 | [0010](0010-end-to-end-tests.md) | How the end-to-end tests are built |
 | [0011](0011-telemetry.md) | Measure with OpenTelemetry, and test what is measured |
+| [0012](0012-load-test.md) | Look for the limit with a load test, and turn away what is beyond it |

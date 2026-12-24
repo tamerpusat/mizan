@@ -83,3 +83,31 @@ jobs:
         with:
           path: e2e/target/report-${{ matrix.browser }}-${{ matrix.language }}.html
           archive: false
+
+  load:
+    name: Payments from many customers at once
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Fetch Maven
+        working-directory: load
+        run: for pause in 10 30 60; do ./mvnw --version && exit; sleep $pause; done; ./mvnw --version
+
+      - name: Start the application
+        run: docker compose up --build --detach api
+
+      # Too few to say anything about speed, and enough to see whether the books are right in the end.
+      - name: Send payments and check every balance
+        working-directory: load
+        run: ./mvnw -B -ntp gatling:test -Dpayments=20 -Dseconds=20 -Dcustomers=20
+
+      - name: Show the log of the application
+        if: failure()
+        run: docker compose logs api

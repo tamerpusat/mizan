@@ -1,0 +1,14 @@
+<configuration>
+  <appender name="console" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{HH:mm:ss} %-5level %logger{0} - %msg%n%rEx</pattern>
+    </encoder>
+  </appender>
+
+  <!-- DEBUG shows every request that failed, together with its answer. -->
+  <logger name="io.gatling.http.engine.response" level="WARN"/>
+
+  <root level="WARN">
+    <appender-ref ref="console"/>
+  </root>
+</configuration>

@@ -38,6 +38,7 @@ can send money from one to the other. The interface starts in Turkish. The switc
 | A bug books only half of a payment | PostgreSQL adds up the entries at every commit, and refuses if the sum is not zero | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
 | Somebody rewrites history with SQL | Triggers refuse to change or delete anything in the ledger | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
 | The application crashes before the recipient is told | The news is saved together with the payment. A worker delivers it, and tries again if that fails | [`OutboxTests`](tests/Mizan.IntegrationTests/Outbox/OutboxTests.cs) |
+| Everybody pays at the same moment, and nobody gets an answer | An instance takes on only what it can finish soon, and asks the others at once to come back in a second | [`OverloadTests`](tests/Mizan.IntegrationTests/Api/OverloadTests.cs), [the load test](load/README.md) |
 
 And if something does go wrong one day, it will not go unnoticed. The back office adds up the whole ledger and
 compares it with every balance:
@@ -76,7 +77,7 @@ So a handler contains its use case and nothing else. A good place to start readi
 [`TransferMoneyHandler`](src/Mizan.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
 
 Why it is built like this, what the alternatives were and what it costs is written down in
-[eleven short records](docs/adr/README.md).
+[twelve short records](docs/adr/README.md).
 
 ## What it is doing right now
 
@@ -88,8 +89,28 @@ This also starts Grafana on <http://localhost:3000>. The dashboard shows how lon
 refused and why, and how late the news about them arrives. Every dot in *How long a payment takes* is a payment,
 and leads to its trace: statement by statement, up to the news for its recipient.
 
-Six alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
+![The trace of a payment that took 6 ms, with its statements and the news for its recipient](docs/images/trace.png)
+
+Seven alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
 is done with OpenTelemetry, so any other product can take the place of Grafana.
+
+## How much it can take
+
+[The load test](load/README.md) lets hundreds of customers pay each other at once, and then checks every balance.
+The first version did not survive it. [Record 12](docs/adr/0012-load-test.md) tells what was wrong with it, and
+what has changed since:
+
+| | The first version | Now |
+|---|---|---|
+| Payments per second until something gives | 180 | 400 |
+| 95 % of the payments are done within, at 100 per second | 17 ms | 8 ms |
+| 600 payments per second | Everybody waits for more than ten seconds | 95 % of the answers take 0.25 seconds. Whoever is too much is asked at once to come back in a second |
+| 300 people sign up within ten seconds | Everybody else's payments take five seconds | Everybody else's payments take 13 ms |
+
+Four processor cores did all the work: the application, PostgreSQL, Grafana, and the load test itself. This is what
+the dashboard looks like while the load goes up, until some requests are turned away:
+
+![The dashboard with 442 payments per second, of which 95 % take less than 88 ms](docs/images/dashboard.png)
 
 ## Tests
 
@@ -97,8 +118,8 @@ is done with OpenTelemetry, so any other product can take the place of Grafana.
 |---|---|---|
 | Unit tests | 73 | nothing |
 | Architecture tests, which keep the layers apart | 15 | nothing |
-| Integration tests with a real PostgreSQL | 56 | Docker |
-| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 46 | Docker and Java 21 |
+| Integration tests with a real PostgreSQL | 63 | Docker |
+| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 48 | Docker and Java 21 |
 
 With the .NET 10 SDK, this runs the first three:
 
@@ -107,7 +128,8 @@ dotnet test
 ```
 
 [The end-to-end tests](e2e/README.md) also compare screens with approved pictures, check their accessibility, and
-cut the connection in the middle of a payment. GitHub Actions runs everything on every push.
+cut the connection in the middle of a payment. GitHub Actions runs everything on every push, and a small version
+of the load test as well.
 
 ## What is missing
 

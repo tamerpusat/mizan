@@ -10,6 +10,7 @@ TestResults/
 # Java
 e2e/target/
 e2e/.allure/
+load/target/
 *.iml
 
 # Local settings

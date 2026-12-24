@@ -13,6 +13,9 @@
 services:
   db:
     image: postgres:17-alpine
+    # How PostgreSQL carries out a prepared statement depends on how large the tables were when it last counted
+    # them. A new database grows from nothing, so it counts every five seconds here instead of every minute.
+    command: [postgres, -c, autovacuum_naptime=5s]
     environment:
       POSTGRES_USER: mizan
       POSTGRES_PASSWORD: mizan
@@ -26,12 +29,14 @@ services:
 
   api:
     build: .
+    restart: on-failure
     ports:
       - "127.0.0.1:8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      # Kerberos is not used here, and looking for it fills the log with complaints.
-      ConnectionStrings__Mizan: Host=db;Database=mizan;Username=mizan;Password=mizan;Gss Encryption Mode=Disable
+      # Kerberos is not used here, and looking for it fills the log with complaints. The pool only has to be a
+      # little larger than the number of requests that are worked on at once.
+      ConnectionStrings__Mizan: Host=db;Database=mizan;Username=mizan;Password=mizan;Gss Encryption Mode=Disable;Maximum Pool Size=30
       # In the tests, hundreds of customers sign in from the same address.
       RateLimiting__AuthRequestsPerMinute: 1000
       # Without the profile "monitoring" nobody listens there, and the reports are simply lost.
