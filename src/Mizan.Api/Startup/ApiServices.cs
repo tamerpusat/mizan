@@ -26,18 +26,16 @@ internal static class ApiServices
             .AddPolicy(Policies.Operator, policy => policy.RequireRole(nameof(UserRole.Operator)));
 
         var authRequestsPerMinute = configuration.GetValue("RateLimiting:AuthRequestsPerMinute", 20);
-        services.AddRateLimiter(options =>
-        {
-            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.AddPolicy(Policies.AuthRateLimit, context => RateLimitPartition.GetFixedWindowLimiter(
+        services.AddRateLimiter(options => options.AddPolicy(
+            Policies.AuthRateLimit,
+            context => RateLimitPartition.GetFixedWindowLimiter(
                 context.Connection.RemoteIpAddress,
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = authRequestsPerMinute,
                     Window = TimeSpan.FromMinutes(1),
-                }));
-        });
+                })));
 
-        return services;
+        return services.AddOverloadProtection(configuration);
     }
 }

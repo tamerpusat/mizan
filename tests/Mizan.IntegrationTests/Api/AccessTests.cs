@@ -59,15 +59,14 @@ public sealed class AccessTests(MizanApi api, PostgresServer server) : IClassFix
         await strictApi.InitializeAsync();
         var client = strictApi.CreateClient();
 
-        var statuses = new List<HttpStatusCode>();
+        var responses = new List<HttpResponseMessage>();
         for (var i = 0; i < 5; i++)
         {
-            var response = await client.PostAsJsonAsync(
-                "/api/v1/auth/login", new { Email = "someone@mizan.test", Password = $"guess {i}" }, Cancellation);
-            statuses.Add(response.StatusCode);
+            responses.Add(await client.PostAsJsonAsync(
+                "/api/v1/auth/login", new { Email = "someone@mizan.test", Password = $"guess {i}" }, Cancellation));
         }
 
-        statuses.ShouldBe(
+        responses.Select(response => response.StatusCode).ShouldBe(
         [
             HttpStatusCode.Unauthorized,
             HttpStatusCode.Unauthorized,
@@ -75,6 +74,8 @@ public sealed class AccessTests(MizanApi api, PostgresServer server) : IClassFix
             HttpStatusCode.TooManyRequests,
             HttpStatusCode.TooManyRequests,
         ]);
+        responses[^1].Headers.RetryAfter.ShouldNotBeNull().Delta.ShouldNotBeNull().ShouldBeInRange(
+            TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(1));
     }
 
     [Fact]
@@ -86,7 +87,7 @@ public sealed class AccessTests(MizanApi api, PostgresServer server) : IClassFix
         var response = await customer.Client.PostAsync("/api/v1/transfers", body, Cancellation);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/problem+json");
         (await response.Content.ReadAsStringAsync(Cancellation)).ShouldNotContain("Exception");
     }
 

@@ -13,6 +13,20 @@ export class ApiError extends Error {
 export const newIdempotencyKey = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
+/**
+ * Sends a request. If the server has too much to do, it turns the request away without having looked at it, and
+ * says when to come back. So this comes back, and most of the time the user does not notice anything.
+ */
+async function fetchPatiently(url, request, attempts = 3) {
+  const response = await fetch(url, request);
+  if (response.status !== 503 || attempts === 1) return response;
+
+  // Not all at the same moment again, or it would be just as crowded then.
+  const seconds = Number(response.headers.get('Retry-After') ?? 1) + Math.random();
+  await new Promise((resolve) => { setTimeout(resolve, seconds * 1000); });
+  return fetchPatiently(url, request, attempts - 1);
+}
+
 async function send(method, path, { body, idempotencyKey } = {}) {
   const { user } = session;
   const headers = {};
@@ -22,7 +36,7 @@ async function send(method, path, { body, idempotencyKey } = {}) {
 
   let response;
   try {
-    response = await fetch(`/api/v1${path}`, { method, headers, body: body && JSON.stringify(body) });
+    response = await fetchPatiently(`/api/v1${path}`, { method, headers, body: body && JSON.stringify(body) });
   } catch {
     throw new ApiError(idempotencyKey ? 'Network.PaymentUnconfirmed' : 'Network.Unreachable');
   }
@@ -31,6 +45,7 @@ async function send(method, path, { body, idempotencyKey } = {}) {
 
   if (response.status === 401 && user && user === session.user) session.expire();
   if (response.status === 429) throw new ApiError('Network.TooManyAttempts');
+  if (response.status === 503) throw new ApiError('Network.Busy');
 
   const problem = await response.json().catch(() => ({}));
   throw new ApiError(problem.code, problem);

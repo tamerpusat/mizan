@@ -28,6 +28,19 @@ groups:
           summary: "One payment in twenty takes longer than {{ $value | humanizeDuration }}"
           runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#paymentsareslow
 
+      # Longer than the time that it looks back, so that a crowd that is already gone wakes nobody up.
+      - alert: RequestsAreTurnedAway
+        expr: |
+          sum(rate(aspnetcore_rate_limiting_requests_total{aspnetcore_rate_limiting_result="global_limiter"}[2m]))
+            / sum(rate(aspnetcore_rate_limiting_requests_total[2m]))
+            > 0.01
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of all requests are turned away, because there is too much to do"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#requestsareturnedaway
+
       - alert: NewsIsStuck
         expr: max(mizan_outbox_oldest_seconds) > 60
         for: 1m
@@ -49,7 +62,7 @@ groups:
         expr: |
           max by (service_instance_id) (db_client_connection_count{db_client_connection_pool_name="mizan", db_client_connection_state="used"})
             / max by (service_instance_id) (db_client_connection_max{db_client_connection_pool_name="mizan"})
-            > 0.8
+            > 0.9
         for: 2m
         labels:
           severity: warning

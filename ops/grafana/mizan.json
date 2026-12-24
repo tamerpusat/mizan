@@ -771,7 +771,7 @@
       "id": 11,
       "type": "timeseries",
       "title": "HTTP answers",
-      "description": "Per second. 4xx is a mistake of the client, 5xx is one of ours.",
+      "description": "Per second. 4xx is a mistake of the client, 5xx is one of ours. Whoever is turned away came when there was too much to do, and may come back after a second.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -840,6 +840,21 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "turned away"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
           }
         ]
       },
@@ -881,8 +896,18 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\"}[$__rate_interval]))",
+          "expr": "sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~\"5..\", http_response_status_code!=\"503\"}[$__rate_interval]))",
           "legendFormat": "5xx",
+          "interval": "5s"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(aspnetcore_rate_limiting_requests_total{aspnetcore_rate_limiting_result=\"global_limiter\"}[$__rate_interval]))",
+          "legendFormat": "turned away",
           "interval": "5s"
         }
       ]

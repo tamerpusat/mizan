@@ -78,3 +78,22 @@ Feature: Payments
       Then Ayşe is told "100.00 TRY sent."
       And Ayşe has 900.00 TRY
       And Barış has 100.00 TRY
+
+  Rule: A crowd delays a payment, but does not stop it
+
+    Scenario: Too much is going on for a moment
+      Given the server is too busy for the next 2 attempts of Ayşe to pay
+      When Ayşe sends 100.00 TRY to Barış for "Dinner"
+      Then Ayşe is told "100.00 TRY sent."
+      And Ayşe has 900.00 TRY
+      And Barış has 100.00 TRY
+
+    Scenario: Too much is going on for longer than that
+      Given the server is too busy for the next 3 attempts of Ayşe to pay
+      When Ayşe sends 100.00 TRY to Barış for "Dinner"
+      Then Ayşe is told "A lot is going on here right now. Please try again in a moment."
+      And Ayşe has 1,000.00 TRY
+      When Ayşe sends the same payment again
+      Then Ayşe is told "100.00 TRY sent."
+      And Ayşe has 900.00 TRY
+      And Barış has 100.00 TRY

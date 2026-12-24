@@ -133,6 +133,7 @@
   "error.Network.Unreachable": "Sunucuya ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.",
   "error.Network.PaymentUnconfirmed": "Bağlantı koptuğu için bu ödeme henüz onaylanmadı. Hiçbir şeyi değiştirmeden yeniden gönderin: iki kez ödeme yapılmaz.",
   "error.Network.TooManyAttempts": "Çok fazla deneme yapıldı. Bir dakika bekleyip yeniden deneyin.",
+  "error.Network.Busy": "Şu anda çok yoğunuz. Lütfen birazdan yeniden deneyin.",
   "error.Amount.Unreadable": "Tutarı 250,75 gibi, binlik ayırıcı kullanmadan yazın.",
   "error.Amount.TooLarge": "Tutar en fazla 1.000.000,00 olabilir.",
   "error.Currency.NotOffered": "Sunulan para birimlerinden birini seçin.",

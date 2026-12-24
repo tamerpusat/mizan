@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 public final class PaymentSteps {
+    private static final String PAYMENTS = "/api/v1/transfers";
+
     private final MizanApi api;
 
     @Given("{person} has sent {money} to {person} for {string}")
@@ -21,7 +23,12 @@ public final class PaymentSteps {
 
     @Given("the answer to the next payment of {person} gets lost")
     public void answerGetsLost(Person person) {
-        person.browser().loseNextAnswerFrom("/api/v1/transfers");
+        person.browser().loseNextAnswerFrom(PAYMENTS);
+    }
+
+    @Given("the server is too busy for the next {int} attempts of {person} to pay")
+    public void serverIsTooBusy(int attempts, Person person) {
+        person.browser().turnAwayNextRequestsTo(PAYMENTS, attempts);
     }
 
     @When("{person} sends {money} to {person} for {string}")

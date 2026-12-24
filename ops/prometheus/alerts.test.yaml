@@ -24,6 +24,11 @@ tests:
         values: 0+205x80
       - series: mizan_use_case_duration_seconds_bucket{mizan_use_case="TransferMoneyCommand", le="+Inf"}
         values: 0+205x80
+      # Now and then somebody is turned away. For one minute they are many, and then the crowd is gone.
+      - series: aspnetcore_rate_limiting_requests_total{aspnetcore_rate_limiting_result="acquired"}
+        values: 0+995x80
+      - series: aspnetcore_rate_limiting_requests_total{aspnetcore_rate_limiting_result="global_limiter"}
+        values: 0+5x20 350+250x3 1105+5x55
       # A short delay is not worth an alert.
       - series: mizan_outbox_oldest_seconds
         values: 0x20 90x3 0x57
@@ -32,12 +37,15 @@ tests:
       - series: mizan_outbox_waiting
         values: 5x80
       - series: db_client_connection_count{service_instance_id="a", db_client_connection_pool_name="mizan", db_client_connection_state="used"}
-        values: 70x80
+        values: 85x80
       - series: db_client_connection_max{service_instance_id="a", db_client_connection_pool_name="mizan"}
         values: 100x80
     alert_rule_test: &nothing
       - { eval_time: 10m, alertname: PaymentsFail }
       - { eval_time: 10m, alertname: PaymentsAreSlow }
+      - { eval_time: 5m, alertname: RequestsAreTurnedAway }
+      - { eval_time: 7m30s, alertname: RequestsAreTurnedAway }
+      - { eval_time: 9m, alertname: RequestsAreTurnedAway }
       - { eval_time: 6m, alertname: NewsIsStuck }
       - { eval_time: 10m, alertname: NewsWasGivenUp }
       - { eval_time: 10m, alertname: ConnectionsRunOut }
@@ -87,6 +95,25 @@ tests:
             exp_annotations:
               summary: "One payment in twenty takes longer than 750ms"
               runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#paymentsareslow
+
+  - name: More customers than one instance can serve
+    interval: 15s
+    input_series:
+      - series: aspnetcore_rate_limiting_requests_total{service_instance_id="a", aspnetcore_rate_limiting_result="acquired"}
+        values: 0+900x40
+      - series: aspnetcore_rate_limiting_requests_total{service_instance_id="a", aspnetcore_rate_limiting_result="global_limiter"}
+        values: 0+100x40
+      # Who guesses passwords is slowed down. That is not a sign of too much to do.
+      - series: aspnetcore_rate_limiting_requests_total{service_instance_id="a", aspnetcore_rate_limiting_result="endpoint_limiter"}
+        values: 0+1000x40
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RequestsAreTurnedAway
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "5% of all requests are turned away, because there is too much to do"
+              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#requestsareturnedaway
 
   - name: The workers have stopped
     interval: 15s

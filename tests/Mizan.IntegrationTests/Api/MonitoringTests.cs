@@ -74,7 +74,7 @@ public sealed partial class MonitoringTests(MonitoringTests.MonitoredApi api) : 
         return tags;
     }
 
-    [GeneratedRegex(@"(?<!by \([^)]*)\b(?<name>(?:mizan|db|dotnet|http)_\w+)(?=\{|\[|\))")]
+    [GeneratedRegex(@"(?<!by \([^)]*)\b(?<name>(?:mizan|db|dotnet|http|aspnetcore)_\w+)(?=\{|\[|\))")]
     private static partial Regex MetricPattern();
 
     /// <summary>What a query filters by, groups by or shows: {name="value"}, by (name, name) and {{name}}.</summary>

@@ -29,6 +29,19 @@ One payment in twenty takes longer than half a second.
 3. If all statements are slow, look at the database: its load, and whether a backup or a migration is running.
 4. If the statements are fast and there are gaps between them, look at *Processor*. Add an instance.
 
+## RequestsAreTurnedAway
+
+For three minutes now, more than one request in a hundred gets the answer 503. Every instance works on 20 requests
+at once and lets 200 wait. Whoever comes then is turned away at once and asked to come back in a second. That
+protects the others: they are served, and the instance does not collapse.
+
+1. Look at *How long a payment takes* and *Time per statement*. If they went up first, something has become slow,
+   and the requests pile up because of it. Go on with [PaymentsAreSlow](#paymentsareslow).
+2. If not, there are simply more customers than usual. Add an instance. All connection pools together must stay
+   below `max_connections` of PostgreSQL.
+3. Only if the processors of the database still have something to give, let every instance do more at once:
+   `Overload__RequestsAtOnce`, and with it `Maximum Pool Size`. On a busy database, this makes everybody wait longer.
+
 ## NewsIsStuck
 
 An event has been waiting for more than a minute and nobody has tried to handle it. Payments still work, but
@@ -66,13 +79,23 @@ Customers are not told twice, even if the event had been handled in part.
 
 ## ConnectionsRunOut
 
-An instance has used more than 80% of its database connections for two minutes. When all are in use, requests
-wait for one, and after 15 seconds they fail.
+An instance has used more than 90% of its database connections for two minutes. When all are in use, requests
+wait for one, and after 15 seconds they fail. Being busy is not enough for that, because an instance has more
+connections than it works on requests.
 
-1. Look at *Time per statement*. If it went up at the same time, that is the cause and not the number of
-   connections: see [PaymentsAreSlow](#paymentsareslow).
-2. If there simply is more to do than usual, add an instance. All pools together must stay below
-   `max_connections` of PostgreSQL.
+1. Compare `Maximum Pool Size` with `Overload__RequestsAtOnce`. The pool needs about ten more: for signing in, for
+   the outbox and for the health checks.
+2. If the numbers are right, something new keeps connections and does not give them back. This shows for how long,
+   and which statement was the last on each:
+
+   ```sql
+   SELECT state, now() - state_change AS since, left(query, 80) AS query
+   FROM pg_stat_activity
+   WHERE datname = 'mizan'
+   ORDER BY since DESC;
+   ```
+
+3. Until it is found, restarting the instance helps.
 
 ## ApplicationIsSilent
 

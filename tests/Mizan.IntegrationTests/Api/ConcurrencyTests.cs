@@ -123,8 +123,14 @@ public sealed class ConcurrencyTests(MizanApi api) : IClassFixture<MizanApi>
         var customers = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => api.NewCustomerAsync(balance: 1_000)));
         var backOffice = await api.SignInAsOperatorAsync();
 
-        var traffic = Task.WhenAll(Enumerable.Range(0, 300).Select(i =>
-            customers[i % 6].TransferAsync(customers[(i + 1 + (i / 6 % 5)) % 6], 1 + (i % 7))));
+        var traffic = Parallel.ForEachAsync(
+            Enumerable.Range(0, 300),
+            new ParallelOptions { MaxDegreeOfParallelism = 15, CancellationToken = Cancellation },
+            async (i, _) =>
+            {
+                var response = await customers[i % 6].TransferAsync(customers[(i + 1 + (i / 6 % 5)) % 6], 1 + (i % 7));
+                response.StatusCode.ShouldBe(HttpStatusCode.Created);
+            });
 
         var checks = 0;
         do
@@ -137,6 +143,6 @@ public sealed class ConcurrencyTests(MizanApi api) : IClassFixture<MizanApi>
         while (!traffic.IsCompleted);
 
         checks.ShouldBeGreaterThan(1);
-        (await traffic).ShouldAllBe(response => response.StatusCode == HttpStatusCode.Created);
+        await traffic;
     }
 }

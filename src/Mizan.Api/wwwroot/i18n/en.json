@@ -133,6 +133,7 @@
   "error.Network.Unreachable": "The server cannot be reached. Check your connection and try again.",
   "error.Network.PaymentUnconfirmed": "The connection was lost, so this payment is not confirmed yet. Send it again unchanged: it will not be paid twice.",
   "error.Network.TooManyAttempts": "Too many attempts. Wait a minute and try again.",
+  "error.Network.Busy": "A lot is going on here right now. Please try again in a moment.",
   "error.Amount.Unreadable": "Enter an amount like 250.75, without a thousands separator.",
   "error.Amount.TooLarge": "The amount can be at most 1,000,000.00.",
   "error.Currency.NotOffered": "Choose one of the currencies on offer.",

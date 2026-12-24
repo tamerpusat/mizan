@@ -3,10 +3,14 @@ package dev.mizan.e2e.browser;
 import dev.mizan.e2e.config.Settings;
 import dev.mizan.e2e.text.Language;
 import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import lombok.Getter;
 import org.openqa.selenium.By;
 import org.openqa.selenium.OutputType;
@@ -16,7 +20,10 @@ import org.openqa.selenium.bidi.browsingcontext.CaptureScreenshotParameters.Orig
 import org.openqa.selenium.bidi.module.LogInspector;
 import org.openqa.selenium.bidi.module.Network;
 import org.openqa.selenium.bidi.network.AddInterceptParameters;
+import org.openqa.selenium.bidi.network.BytesValue;
+import org.openqa.selenium.bidi.network.Header;
 import org.openqa.selenium.bidi.network.InterceptPhase;
+import org.openqa.selenium.bidi.network.ProvideResponseParameters;
 import org.openqa.selenium.bidi.network.UrlPattern;
 import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.remote.RemoteWebDriver;
@@ -25,6 +32,9 @@ import org.openqa.selenium.remote.RemoteWebDriver;
 public final class Browser implements AutoCloseable {
     /** An address of the site that runs no script. Opening it gives access to what the site remembers. */
     private static final String QUIET_PLACE = "/health/live";
+
+    /** Well below the second that was asked for, because messages from a browser do not arrive on time. */
+    private static final Duration AT_ONCE = Duration.ofMillis(500);
 
     private final URI site;
     private final BrowsingContext window;
@@ -113,6 +123,32 @@ public final class Browser implements AutoCloseable {
             }
         });
         network.addIntercept(new AddInterceptParameters(InterceptPhase.RESPONSE_STARTED)
+                .urlPattern(new UrlPattern().pathname(path)));
+    }
+
+    /**
+     * Answers the next requests to this path as the server does when it has too much to do: it turns them away
+     * without having looked at them, and asks to come back in a second. Coming back at once does not help. It is
+     * turned away as well, and does not count.
+     */
+    public void turnAwayNextRequestsTo(String path, int count) {
+        var network = new Network(driver);
+        var left = new AtomicInteger(count);
+        var latest = new AtomicReference<>(Instant.EPOCH);
+        network.onBeforeRequestSent(request -> {
+            if (request.isBlocked()) {
+                var now = Instant.now();
+                var hasWaited = latest.getAndSet(now).isBefore(now.minus(AT_ONCE));
+                if (hasWaited && left.decrementAndGet() == 0) {
+                    request.getIntercepts().forEach(network::removeIntercept);
+                }
+                network.provideResponse(new ProvideResponseParameters(
+                                request.getRequest().getRequestId())
+                        .statusCode(503)
+                        .headers(List.of(new Header("Retry-After", new BytesValue(BytesValue.Type.STRING, "1")))));
+            }
+        });
+        network.addIntercept(new AddInterceptParameters(InterceptPhase.BEFORE_REQUEST_SENT)
                 .urlPattern(new UrlPattern().pathname(path)));
     }
 
