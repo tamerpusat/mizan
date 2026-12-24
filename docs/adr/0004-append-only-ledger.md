@@ -29,6 +29,6 @@ further than this, but then users and settings would have to be rebuilt from eve
 
 ## Consequences
 
-The tests that attack the ledger (`tests/Mizan.IntegrationTests/Database`) use plain SQL, because that is
+The tests that attack the ledger (`tests/Mizan.Ledger.IntegrationTests/Database`) use plain SQL, because that is
 where the attack would come from. The database user of the application owns the tables, so it could still
 drop the triggers. In production, migrations should run as a different user.

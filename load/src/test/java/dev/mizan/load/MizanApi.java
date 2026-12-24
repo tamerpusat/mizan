@@ -28,7 +28,7 @@ final class MizanApi {
     /** Does not count, because it is no failure of the application that it takes a moment to start. */
     static HttpRequestActionBuilder ready() {
         return http("Ready")
-                .get("/health/ready")
+                .get("/health/services")
                 .check(status().is(200).saveAs("ready"))
                 .silent();
     }

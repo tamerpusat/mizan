@@ -32,13 +32,13 @@ can send money from one to the other. The interface starts in Turkish. The switc
 
 | What could go wrong | Why it does not | Proof |
 |---|---|---|
-| Two payments spend the same money at the same moment | Both wallets are locked from the moment the balance is read until the money has moved | [`ConcurrencyTests`](tests/Mizan.IntegrationTests/Api/ConcurrencyTests.cs) |
-| Two people pay each other, and both payments wait for each other forever | Wallets are always locked in the same order | [`ConcurrencyTests`](tests/Mizan.IntegrationTests/Api/ConcurrencyTests.cs) |
-| The connection breaks and the customer pays again | The idempotency key is saved together with the payment, so the second attempt only gets the answer of the first | [`ConcurrencyTests`](tests/Mizan.IntegrationTests/Api/ConcurrencyTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
-| A bug books only half of a payment | PostgreSQL adds up the entries at every commit, and refuses if the sum is not zero | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
-| Somebody rewrites history with SQL | Triggers refuse to change or delete anything in the ledger | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
-| The application crashes before the recipient is told | The news is saved together with the payment. A worker delivers it, and tries again if that fails | [`OutboxTests`](tests/Mizan.IntegrationTests/Outbox/OutboxTests.cs) |
-| Everybody pays at the same moment, and nobody gets an answer | An instance takes on only what it can finish soon, and asks the others at once to come back in a second | [`OverloadTests`](tests/Mizan.IntegrationTests/Api/OverloadTests.cs), [the load test](load/README.md) |
+| Two payments spend the same money at the same moment | Both wallets are locked from the moment the balance is read until the money has moved | [`ConcurrencyTests`](tests/Mizan.Ledger.IntegrationTests/Api/ConcurrencyTests.cs) |
+| Two people pay each other, and both payments wait for each other forever | Wallets are always locked in the same order | [`ConcurrencyTests`](tests/Mizan.Ledger.IntegrationTests/Api/ConcurrencyTests.cs) |
+| The connection breaks and the customer pays again | The idempotency key is saved together with the payment, so the second attempt only gets the answer of the first | [`ConcurrencyTests`](tests/Mizan.Ledger.IntegrationTests/Api/ConcurrencyTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
+| A bug books only half of a payment | PostgreSQL adds up the entries at every commit, and refuses if the sum is not zero | [`LedgerRulesTests`](tests/Mizan.Ledger.IntegrationTests/Database/LedgerRulesTests.cs) |
+| Somebody rewrites history with SQL | Triggers refuse to change or delete anything in the ledger | [`LedgerRulesTests`](tests/Mizan.Ledger.IntegrationTests/Database/LedgerRulesTests.cs) |
+| The application crashes before the recipient is told | The news is saved together with the payment. A worker delivers it, and tries again if that fails | [`OutboxTests`](tests/Mizan.Ledger.IntegrationTests/Outbox/OutboxTests.cs) |
+| Everybody pays at the same moment, and nobody gets an answer | An instance takes on only what it can finish soon, and asks the others at once to come back in a second | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [the load test](load/README.md) |
 
 And if something does go wrong one day, it will not go unnoticed. The back office adds up the whole ledger and
 compares it with every balance:
@@ -47,24 +47,36 @@ compares it with every balance:
 
 ## How it is built
 
-An arrow means "depends on". The rules about money are at the end of all arrows, and know nothing about
-databases or HTTP.
+Whoever comes from outside only gets to the gateway. It serves the web interface, and passes everything else on.
+
+```mermaid
+flowchart LR
+    Browser --> Gateway --> Ledger --> db[(PostgreSQL)]
+```
+
+| Folder | What is in it |
+|---|---|
+| [`Gateway`](src/Gateway) | The web interface in plain JavaScript, and the way to the services |
+| [`Ledger`](src/Ledger) | The service that keeps the books: customers, wallets and payments |
+| [`BuildingBlocks`](src/BuildingBlocks) | What every service needs and nobody should write twice: the pipeline around the use cases, transactions, migrations, tokens, measurements |
+
+The ledger consists of layers, each in a project of its own. An arrow means "depends on". The rules about money are at
+the end of all arrows, and know nothing about databases or HTTP.
 
 ```mermaid
 flowchart LR
     Api --> Infrastructure --> Application
     Api --> Persistence --> Application
-    Application --> Domain --> SharedKernel
+    Application --> Domain
 ```
 
 | Project | What is in it |
 |---|---|
-| [`Mizan.SharedKernel`](src/Mizan.SharedKernel) | Results, errors and domain events |
-| [`Mizan.Domain`](src/Mizan.Domain) | The rules: when a transfer is allowed, and which entries it writes |
-| [`Mizan.Application`](src/Mizan.Application) | A folder for every use case, with its command or query, its validator and its handler |
-| [`Mizan.Persistence`](src/Mizan.Persistence) | The data access layer: repositories, transactions, migrations, and a `.sql` file for every statement |
-| [`Mizan.Infrastructure`](src/Mizan.Infrastructure) | Tokens, password hashing and the worker behind the outbox |
-| [`Mizan.Api`](src/Mizan.Api) | The endpoints, and the web interface in plain JavaScript |
+| [`Domain`](src/Ledger/Mizan.Ledger.Domain) | The rules: when a transfer is allowed, and which entries it writes |
+| [`Application`](src/Ledger/Mizan.Ledger.Application) | A folder for every use case, with its command or query, its validator and its handler |
+| [`Persistence`](src/Ledger/Mizan.Ledger.Persistence) | The data access layer: repositories, migrations, and a `.sql` file for every statement |
+| [`Infrastructure`](src/Ledger/Mizan.Ledger.Infrastructure) | The key for the tokens, password hashing and the worker behind the outbox |
+| [`Api`](src/Ledger/Mizan.Ledger.Api) | The endpoints |
 
 Every use case runs through the same MediatR pipeline:
 
@@ -74,10 +86,10 @@ flowchart LR
 ```
 
 So a handler contains its use case and nothing else. A good place to start reading is
-[`TransferMoneyHandler`](src/Mizan.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
+[`TransferMoneyHandler`](src/Ledger/Mizan.Ledger.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
 
 Why it is built like this, what the alternatives were and what it costs is written down in
-[twelve short records](docs/adr/README.md).
+[thirteen short records](docs/adr/README.md).
 
 ## What it is doing right now
 
@@ -117,11 +129,12 @@ the dashboard looks like while the load goes up, until some requests are turned 
 | Tests | How many | They need |
 |---|---|---|
 | Unit tests | 73 | nothing |
-| Architecture tests, which keep the layers apart | 15 | nothing |
-| Integration tests with a real PostgreSQL | 63 | Docker |
+| Architecture tests, which keep services and layers apart | 18 | nothing |
+| Tests of the gateway | 10 | nothing |
+| Integration tests with a real PostgreSQL | 65 | Docker |
 | End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 48 | Docker and Java 21 |
 
-With the .NET 10 SDK, this runs the first three:
+With the .NET 10 SDK, this runs the first four:
 
 ```bash
 dotnet test

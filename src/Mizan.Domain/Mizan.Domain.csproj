@@ -1,5 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../Mizan.SharedKernel/Mizan.SharedKernel.csproj" />
-  </ItemGroup>
-</Project>

@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "Mizan.Gateway": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "applicationUrl": "http://localhost:8080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ReverseProxy__Clusters__ledger__Destinations__ledger__Address": "http://localhost:8081"
+      }
+    }
+  }
+}

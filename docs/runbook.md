@@ -31,9 +31,9 @@ One payment in twenty takes longer than half a second.
 
 ## RequestsAreTurnedAway
 
-For three minutes now, more than one request in a hundred gets the answer 503. Every instance works on 20 requests
-at once and lets 200 wait. Whoever comes then is turned away at once and asked to come back in a second. That
-protects the others: they are served, and the instance does not collapse.
+For three minutes now, a service has answered more than one request in a hundred with 503. Each of its instances
+works on 20 requests at once and lets 200 wait. Whoever comes then is turned away at once and asked to come back in
+a second. That protects the others: they are served, and the instance does not collapse.
 
 1. Look at *How long a payment takes* and *Time per statement*. If they went up first, something has become slow,
    and the requests pile up because of it. Go on with [PaymentsAreSlow](#paymentsareslow).
@@ -55,7 +55,7 @@ their recipients are not told. Nothing is lost, everything is delivered later.
    ```sql
    SELECT pid, state, now() - xact_start AS since, left(query, 80) AS query
    FROM pg_stat_activity
-   WHERE datname = 'mizan' AND xact_start < now() - interval '1 minute';
+   WHERE datname = 'ledger' AND xact_start < now() - interval '1 minute';
    ```
 
 ## NewsWasGivenUp
@@ -91,7 +91,7 @@ connections than it works on requests.
    ```sql
    SELECT state, now() - state_change AS since, left(query, 80) AS query
    FROM pg_stat_activity
-   WHERE datname = 'mizan'
+   WHERE datname = 'ledger'
    ORDER BY since DESC;
    ```
 

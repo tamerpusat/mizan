@@ -1,15 +1,25 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Mizan.Api/Mizan.Api.csproj" />
-    <Project Path="src/Mizan.Application/Mizan.Application.csproj" />
-    <Project Path="src/Mizan.Domain/Mizan.Domain.csproj" />
-    <Project Path="src/Mizan.Infrastructure/Mizan.Infrastructure.csproj" />
-    <Project Path="src/Mizan.Persistence/Mizan.Persistence.csproj" />
-    <Project Path="src/Mizan.SharedKernel/Mizan.SharedKernel.csproj" />
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Mizan.Database/Mizan.Database.csproj" />
+    <Project Path="src/BuildingBlocks/Mizan.Hosting/Mizan.Hosting.csproj" />
+    <Project Path="src/BuildingBlocks/Mizan.SharedKernel/Mizan.SharedKernel.csproj" />
+    <Project Path="src/BuildingBlocks/Mizan.UseCases/Mizan.UseCases.csproj" />
+  </Folder>
+  <Folder Name="/src/Gateway/">
+    <Project Path="src/Gateway/Mizan.Gateway/Mizan.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/src/Ledger/">
+    <Project Path="src/Ledger/Mizan.Ledger.Api/Mizan.Ledger.Api.csproj" />
+    <Project Path="src/Ledger/Mizan.Ledger.Application/Mizan.Ledger.Application.csproj" />
+    <Project Path="src/Ledger/Mizan.Ledger.Domain/Mizan.Ledger.Domain.csproj" />
+    <Project Path="src/Ledger/Mizan.Ledger.Infrastructure/Mizan.Ledger.Infrastructure.csproj" />
+    <Project Path="src/Ledger/Mizan.Ledger.Persistence/Mizan.Ledger.Persistence.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mizan.ArchitectureTests/Mizan.ArchitectureTests.csproj" />
-    <Project Path="tests/Mizan.IntegrationTests/Mizan.IntegrationTests.csproj" />
-    <Project Path="tests/Mizan.UnitTests/Mizan.UnitTests.csproj" />
+    <Project Path="tests/Mizan.Gateway.Tests/Mizan.Gateway.Tests.csproj" />
+    <Project Path="tests/Mizan.Ledger.IntegrationTests/Mizan.Ledger.IntegrationTests.csproj" />
+    <Project Path="tests/Mizan.Ledger.UnitTests/Mizan.Ledger.UnitTests.csproj" />
+    <Project Path="tests/Mizan.Testing/Mizan.Testing.csproj" />
   </Folder>
 </Solution>

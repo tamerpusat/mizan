@@ -33,7 +33,7 @@ public final class MizanApi {
 
     /** Whether the application has started and can reach its database. */
     public boolean isReady() {
-        return given(anonymous).get("/health/ready").statusCode() == 200;
+        return given(anonymous).get("/health/services").statusCode() == 200;
     }
 
     public Account register(String fullName, String email, String password) {

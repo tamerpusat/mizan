@@ -1,15 +1,15 @@
 using System.Reflection;
 using FluentValidation;
 using MediatR;
-using Mizan.Application.Abstractions.Messaging;
-using Mizan.Domain.Wallets;
+using Mizan.Ledger.Domain.Wallets;
+using Mizan.UseCases;
 
 namespace Mizan.ArchitectureTests;
 
 /// <summary>Things that are easy to forget when adding a feature, and that no compiler would point out.</summary>
 public sealed class ConventionTests
 {
-    private static readonly Type[] ApplicationTypes = typeof(Mizan.Application.DependencyInjection).Assembly.GetTypes();
+    private static readonly Type[] ApplicationTypes = Assemblies.Named("Ledger.Application").GetTypes();
 
     private static readonly Type[] Requests =
         [.. ApplicationTypes.Where(type => type.IsAssignableTo(typeof(IBaseRequest)) && !type.IsInterface)];

@@ -16,3 +16,4 @@ Each record says what was decided, why, what else was possible, and what it cost
 | [0010](0010-end-to-end-tests.md) | How the end-to-end tests are built |
 | [0011](0011-telemetry.md) | Measure with OpenTelemetry, and test what is measured |
 | [0012](0012-load-test.md) | Look for the limit with a load test, and turn away what is beyond it |
+| [0013](0013-gateway-and-tokens.md) | One door to the outside, and tokens that every service checks itself |

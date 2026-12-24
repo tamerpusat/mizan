@@ -25,9 +25,9 @@ tests:
       - series: mizan_use_case_duration_seconds_bucket{mizan_use_case="TransferMoneyCommand", le="+Inf"}
         values: 0+205x80
       # Now and then somebody is turned away. For one minute they are many, and then the crowd is gone.
-      - series: aspnetcore_rate_limiting_requests_total{aspnetcore_rate_limiting_result="acquired"}
+      - series: aspnetcore_rate_limiting_requests_total{service_name="ledger", aspnetcore_rate_limiting_result="acquired"}
         values: 0+995x80
-      - series: aspnetcore_rate_limiting_requests_total{aspnetcore_rate_limiting_result="global_limiter"}
+      - series: aspnetcore_rate_limiting_requests_total{service_name="ledger", aspnetcore_rate_limiting_result="global_limiter"}
         values: 0+5x20 350+250x3 1105+5x55
       # A short delay is not worth an alert.
       - series: mizan_outbox_oldest_seconds
@@ -36,9 +36,9 @@ tests:
         values: 0x80
       - series: mizan_outbox_waiting
         values: 5x80
-      - series: db_client_connection_count{service_instance_id="a", db_client_connection_pool_name="mizan", db_client_connection_state="used"}
+      - series: db_client_connection_count{service_instance_id="a", db_client_connection_pool_name="ledger", db_client_connection_state="used"}
         values: 85x80
-      - series: db_client_connection_max{service_instance_id="a", db_client_connection_pool_name="mizan"}
+      - series: db_client_connection_max{service_instance_id="a", db_client_connection_pool_name="ledger"}
         values: 100x80
     alert_rule_test: &nothing
       - { eval_time: 10m, alertname: PaymentsFail }
@@ -99,20 +99,23 @@ tests:
   - name: More customers than one instance can serve
     interval: 15s
     input_series:
-      - series: aspnetcore_rate_limiting_requests_total{service_instance_id="a", aspnetcore_rate_limiting_result="acquired"}
+      - series: aspnetcore_rate_limiting_requests_total{service_name="ledger", aspnetcore_rate_limiting_result="acquired"}
         values: 0+900x40
-      - series: aspnetcore_rate_limiting_requests_total{service_instance_id="a", aspnetcore_rate_limiting_result="global_limiter"}
+      - series: aspnetcore_rate_limiting_requests_total{service_name="ledger", aspnetcore_rate_limiting_result="global_limiter"}
         values: 0+100x40
+      # Every request passes the gateway first, which has nothing to do with it.
+      - series: aspnetcore_rate_limiting_requests_total{service_name="gateway", aspnetcore_rate_limiting_result="acquired"}
+        values: 0+1000x40
       # Who guesses passwords is slowed down. That is not a sign of too much to do.
-      - series: aspnetcore_rate_limiting_requests_total{service_instance_id="a", aspnetcore_rate_limiting_result="endpoint_limiter"}
+      - series: aspnetcore_rate_limiting_requests_total{service_name="gateway", aspnetcore_rate_limiting_result="endpoint_limiter"}
         values: 0+1000x40
     alert_rule_test:
       - eval_time: 10m
         alertname: RequestsAreTurnedAway
         exp_alerts:
-          - exp_labels: { severity: critical }
+          - exp_labels: { severity: critical, service_name: ledger }
             exp_annotations:
-              summary: "5% of all requests are turned away, because there is too much to do"
+              summary: "The ledger turns 10% of all requests away, because it has too much to do"
               runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#requestsareturnedaway
 
   - name: The workers have stopped
@@ -150,13 +153,13 @@ tests:
   - name: One of two instances has used up its connections
     interval: 15s
     input_series:
-      - series: db_client_connection_count{service_instance_id="a", db_client_connection_pool_name="mizan", db_client_connection_state="used"}
+      - series: db_client_connection_count{service_instance_id="a", db_client_connection_pool_name="ledger", db_client_connection_state="used"}
         values: 95x40
-      - series: db_client_connection_max{service_instance_id="a", db_client_connection_pool_name="mizan"}
+      - series: db_client_connection_max{service_instance_id="a", db_client_connection_pool_name="ledger"}
         values: 100x40
-      - series: db_client_connection_count{service_instance_id="b", db_client_connection_pool_name="mizan", db_client_connection_state="used"}
+      - series: db_client_connection_count{service_instance_id="b", db_client_connection_pool_name="ledger", db_client_connection_state="used"}
         values: 5x40
-      - series: db_client_connection_max{service_instance_id="b", db_client_connection_pool_name="mizan"}
+      - series: db_client_connection_max{service_instance_id="b", db_client_connection_pool_name="ledger"}
         values: 100x40
     alert_rule_test:
       - eval_time: 5m

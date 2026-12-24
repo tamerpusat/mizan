@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../BuildingBlocks/Mizan.Hosting/Mizan.Hosting.csproj" />
+    <ProjectReference Include="../Mizan.Ledger.Application/Mizan.Ledger.Application.csproj" />
+  </ItemGroup>
+</Project>

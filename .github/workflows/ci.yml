@@ -29,7 +29,7 @@ jobs:
       - name: Check the formatting
         run: dotnet format --verify-no-changes --no-restore
 
-      - name: Run the unit, architecture and integration tests
+      - name: Run all tests that need no browser
         run: dotnet test --configuration Release --no-build
 
       - name: Test the alerts
@@ -59,15 +59,15 @@ jobs:
         run: for pause in 10 30 60; do ./mvnw --version && exit; sleep $pause; done; ./mvnw --version
 
       - name: Start the application and a Selenium Grid
-        run: docker compose --profile grid up --build --detach api selenium-hub ${{ matrix.browser }}
+        run: docker compose --profile grid up --build --detach gateway selenium-hub ${{ matrix.browser }}
 
       - name: Run the scenarios
         working-directory: e2e
         run: ./mvnw -B -ntp verify -Pgrid -Dbrowser=${{ matrix.browser }} -Dlanguage=${{ matrix.language }}
 
-      - name: Show the log of the application
+      - name: Show the logs of the application
         if: failure()
-        run: docker compose logs api
+        run: docker compose logs gateway ledger
 
       - name: Write the report
         if: ${{ !cancelled() }}
@@ -101,13 +101,13 @@ jobs:
         run: for pause in 10 30 60; do ./mvnw --version && exit; sleep $pause; done; ./mvnw --version
 
       - name: Start the application
-        run: docker compose up --build --detach api
+        run: docker compose up --build --detach gateway
 
       # Too few to say anything about speed, and enough to see whether the books are right in the end.
       - name: Send payments and check every balance
         working-directory: load
         run: ./mvnw -B -ntp gatling:test -Dpayments=20 -Dseconds=20 -Dcustomers=20
 
-      - name: Show the log of the application
+      - name: Show the logs of the application
         if: failure()
-        run: docker compose logs api
+        run: docker compose logs gateway ledger

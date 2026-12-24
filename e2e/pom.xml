@@ -295,7 +295,7 @@
       <id>grid</id>
       <properties>
         <grid.url>http://localhost:4444</grid.url>
-        <app.url>http://api:8080</app.url>
+        <app.url>http://gateway:8080</app.url>
         <api.url>http://localhost:8080</api.url>
       </properties>
     </profile>

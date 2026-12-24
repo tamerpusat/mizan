@@ -32,13 +32,13 @@ geçiyor.
 
 | Ne ters gidebilirdi? | Neden gitmiyor? | Kanıtı |
 |---|---|---|
-| İki ödeme aynı anda aynı parayı harcar | İki cüzdan da bakiyenin okunduğu andan para yer değiştirene kadar kilitli | [`ConcurrencyTests`](tests/Mizan.IntegrationTests/Api/ConcurrencyTests.cs) |
-| İki kişi birbirine para gönderir ve iki ödeme sonsuza kadar birbirini bekler | Cüzdanlar hep aynı sırayla kilitleniyor | [`ConcurrencyTests`](tests/Mizan.IntegrationTests/Api/ConcurrencyTests.cs) |
-| Bağlantı kopar, müşteri ödemeyi yeniden gönderir | Idempotency anahtarı ödemeyle birlikte kaydediliyor; ikinci deneme yalnızca ilkinin yanıtını alıyor | [`ConcurrencyTests`](tests/Mizan.IntegrationTests/Api/ConcurrencyTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
-| Bir hata yüzünden ödemenin yalnızca yarısı yazılır | PostgreSQL her commit'te kayıtları topluyor, toplam sıfır değilse reddediyor | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
-| Biri SQL ile geçmişi değiştirir | Trigger'lar defterde değişikliğe ve silmeye izin vermiyor | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
-| Uygulama, alıcıya haber veremeden çöker | Haber ödemeyle birlikte kaydediliyor. Arka plandaki işçi onu iletiyor, başaramazsa yeniden deniyor | [`OutboxTests`](tests/Mizan.IntegrationTests/Outbox/OutboxTests.cs) |
-| Herkes aynı anda ödeme yapar ve kimse yanıt alamaz | Uygulama yalnızca kısa sürede bitirebileceği kadar işi alıyor, diğerlerine hemen "bir saniye sonra yeniden dene" diyor | [`OverloadTests`](tests/Mizan.IntegrationTests/Api/OverloadTests.cs), [yük testi](load/README.md) |
+| İki ödeme aynı anda aynı parayı harcar | İki cüzdan da bakiyenin okunduğu andan para yer değiştirene kadar kilitli | [`ConcurrencyTests`](tests/Mizan.Ledger.IntegrationTests/Api/ConcurrencyTests.cs) |
+| İki kişi birbirine para gönderir ve iki ödeme sonsuza kadar birbirini bekler | Cüzdanlar hep aynı sırayla kilitleniyor | [`ConcurrencyTests`](tests/Mizan.Ledger.IntegrationTests/Api/ConcurrencyTests.cs) |
+| Bağlantı kopar, müşteri ödemeyi yeniden gönderir | Idempotency anahtarı ödemeyle birlikte kaydediliyor; ikinci deneme yalnızca ilkinin yanıtını alıyor | [`ConcurrencyTests`](tests/Mizan.Ledger.IntegrationTests/Api/ConcurrencyTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
+| Bir hata yüzünden ödemenin yalnızca yarısı yazılır | PostgreSQL her commit'te kayıtları topluyor, toplam sıfır değilse reddediyor | [`LedgerRulesTests`](tests/Mizan.Ledger.IntegrationTests/Database/LedgerRulesTests.cs) |
+| Biri SQL ile geçmişi değiştirir | Trigger'lar defterde değişikliğe ve silmeye izin vermiyor | [`LedgerRulesTests`](tests/Mizan.Ledger.IntegrationTests/Database/LedgerRulesTests.cs) |
+| Uygulama, alıcıya haber veremeden çöker | Haber ödemeyle birlikte kaydediliyor. Arka plandaki işçi onu iletiyor, başaramazsa yeniden deniyor | [`OutboxTests`](tests/Mizan.Ledger.IntegrationTests/Outbox/OutboxTests.cs) |
+| Herkes aynı anda ödeme yapar ve kimse yanıt alamaz | Uygulama yalnızca kısa sürede bitirebileceği kadar işi alıyor, diğerlerine hemen "bir saniye sonra yeniden dene" diyor | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [yük testi](load/README.md) |
 
 Bir gün yine de bir şey ters giderse gözden kaçmaz. Yönetim ekranı bütün defteri toplayıp her bakiyeyle
 karşılaştırıyor:
@@ -47,24 +47,36 @@ karşılaştırıyor:
 
 ## Mimari
 
-Oklar "şuna bağımlı" anlamına geliyor. Para kuralları bütün okların ucunda duruyor; ne veritabanından ne de
-HTTP'den haberi var.
+Dışarıdan gelen herkes yalnızca gateway'e ulaşabiliyor. Web arayüzünü o sunuyor, gerisini ilgili servise iletiyor.
+
+```mermaid
+flowchart LR
+    Tarayıcı --> Gateway --> Ledger --> db[(PostgreSQL)]
+```
+
+| Klasör | İçinde ne var? |
+|---|---|
+| [`Gateway`](src/Gateway) | Sade JavaScript ile yazılmış web arayüzü ve servislere giden yol |
+| [`Ledger`](src/Ledger) | Defteri tutan servis: müşteriler, cüzdanlar, ödemeler |
+| [`BuildingBlocks`](src/BuildingBlocks) | Her servisin ihtiyaç duyduğu ve iki kez yazılmaması gereken her şey: kullanım senaryolarını saran pipeline, transaction yönetimi, migration'lar, token'lar, ölçümler |
+
+Ledger katmanlardan oluşuyor, her katman ayrı bir proje. Oklar "şuna bağımlı" anlamına geliyor. Para kuralları bütün
+okların ucunda duruyor; ne veritabanından ne de HTTP'den haberi var.
 
 ```mermaid
 flowchart LR
     Api --> Infrastructure --> Application
     Api --> Persistence --> Application
-    Application --> Domain --> SharedKernel
+    Application --> Domain
 ```
 
 | Proje | İçinde ne var? |
 |---|---|
-| [`Mizan.SharedKernel`](src/Mizan.SharedKernel) | Result yapısı, hatalar ve domain event'ler |
-| [`Mizan.Domain`](src/Mizan.Domain) | Kurallar: bir transfer ne zaman yapılabilir, deftere hangi kayıtları yazar |
-| [`Mizan.Application`](src/Mizan.Application) | Her kullanım senaryosu için bir klasör: command veya query, validator ve handler |
-| [`Mizan.Persistence`](src/Mizan.Persistence) | Data Access Layer: repository'ler, transaction yönetimi, migration'lar ve her sorgu için ayrı bir `.sql` dosyası |
-| [`Mizan.Infrastructure`](src/Mizan.Infrastructure) | Token'lar, parola özetleri ve outbox'ı işleyen arka plan işçisi |
-| [`Mizan.Api`](src/Mizan.Api) | Endpoint'ler ve sade JavaScript ile yazılmış web arayüzü |
+| [`Domain`](src/Ledger/Mizan.Ledger.Domain) | Kurallar: bir transfer ne zaman yapılabilir, deftere hangi kayıtları yazar |
+| [`Application`](src/Ledger/Mizan.Ledger.Application) | Her kullanım senaryosu için bir klasör: command veya query, validator ve handler |
+| [`Persistence`](src/Ledger/Mizan.Ledger.Persistence) | Data Access Layer: repository'ler, migration'lar ve her sorgu için ayrı bir `.sql` dosyası |
+| [`Infrastructure`](src/Ledger/Mizan.Ledger.Infrastructure) | Token'ların anahtarı, parola özetleri ve outbox'ı işleyen arka plan işçisi |
+| [`Api`](src/Ledger/Mizan.Ledger.Api) | Endpoint'ler |
 
 Her istek aynı MediatR pipeline'ından geçiyor:
 
@@ -74,11 +86,11 @@ flowchart LR
 ```
 
 Bu yüzden bir handler'da yalnızca kendi işi var. Koda
-[`TransferMoneyHandler`](src/Mizan.Application/Payments/TransferMoney/TransferMoneyHandler.cs) ile başlamak iyi
+[`TransferMoneyHandler`](src/Ledger/Mizan.Ledger.Application/Payments/TransferMoney/TransferMoneyHandler.cs) ile başlamak iyi
 bir fikir.
 
 Neden böyle yapıldığı, başka hangi yolların olduğu ve seçilen yolun bedeli
-[on iki kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
+[on üç kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
 
 ## Şu anda ne yapıyor?
 
@@ -118,11 +130,12 @@ geri çevrilene kadar artarken pano böyle görünüyor:
 | Testler | Sayısı | Gerekenler |
 |---|---|---|
 | Birim testleri | 73 | hiçbir şey |
-| Katmanları birbirinden ayrı tutan mimari testleri | 15 | hiçbir şey |
-| Gerçek PostgreSQL ile entegrasyon testleri | 63 | Docker |
+| Servisleri ve katmanları birbirinden ayrı tutan mimari testleri | 18 | hiçbir şey |
+| Gateway testleri | 10 | hiçbir şey |
+| Gerçek PostgreSQL ile entegrasyon testleri | 65 | Docker |
 | Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 48 | Docker ve Java 21 |
 
-İlk üçünü .NET 10 SDK ile şu komut çalıştırıyor:
+İlk dördünü .NET 10 SDK ile şu komut çalıştırıyor:
 
 ```bash
 dotnet test

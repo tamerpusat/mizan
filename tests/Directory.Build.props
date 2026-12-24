@@ -2,15 +2,21 @@
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <!-- CA1707: underscores make test names readable. CA1515/CA1034: xUnit needs public types. -->
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1034</NoWarn>
   </PropertyGroup>
 
+  <!-- Everything here is a program that runs its own tests, except for what they have in common. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'Mizan.Testing'">
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Mizan.Testing'">
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Shouldly" />
-    <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
   <ItemGroup>

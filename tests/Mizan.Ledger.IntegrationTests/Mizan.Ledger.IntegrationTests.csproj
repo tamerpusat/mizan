@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Mizan.Testing" />
+    <Using Include="System.Net" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Ledger/Mizan.Ledger.Api/Mizan.Ledger.Api.csproj" />
+    <ProjectReference Include="../Mizan.Testing/Mizan.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="../../ops/**" LinkBase="ops" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../../BuildingBlocks/Mizan.Hosting/Mizan.Hosting.csproj" />
+    <ProjectReference Include="../Mizan.Ledger.Infrastructure/Mizan.Ledger.Infrastructure.csproj" />
+    <ProjectReference Include="../Mizan.Ledger.Persistence/Mizan.Ledger.Persistence.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mizan.ArchitectureTests" />
+  </ItemGroup>
+</Project>

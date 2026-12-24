@@ -8,8 +8,8 @@ nothing is written into a log at all.
 
 ## Decision
 
-**The application measures, the API sends.** `Mizan.Application` and `Mizan.Persistence` only use `Meter` and
-`ActivitySource`, which are part of .NET. Only `Mizan.Api` knows OpenTelemetry. It sends measurements, traces and
+**The use cases measure, and somebody else sends.** The use cases and the access to the database only need `Meter` and
+`ActivitySource`, which are part of .NET. Only `Mizan.Hosting` knows OpenTelemetry. It sends measurements, traces and
 logs to the address in `OTEL_EXPORTER_OTLP_ENDPOINT`, and without that address it sends nothing.
 
 - **One pipeline behavior measures every use case.** A new one is on the dashboard without a line of code. It

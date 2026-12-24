@@ -1,23 +1,29 @@
+# syntax=docker/dockerfile:1
+
+# Every application becomes an image of its own: docker build --target ledger .
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /mizan
 
 # Packages change rarely and code often, so they are restored in a layer of their own.
 COPY global.json Directory.Build.props Directory.Packages.props ./
-COPY src/Mizan.Api/Mizan.Api.csproj src/Mizan.Api/
-COPY src/Mizan.Application/Mizan.Application.csproj src/Mizan.Application/
-COPY src/Mizan.Domain/Mizan.Domain.csproj src/Mizan.Domain/
-COPY src/Mizan.Infrastructure/Mizan.Infrastructure.csproj src/Mizan.Infrastructure/
-COPY src/Mizan.Persistence/Mizan.Persistence.csproj src/Mizan.Persistence/
-COPY src/Mizan.SharedKernel/Mizan.SharedKernel.csproj src/Mizan.SharedKernel/
-RUN dotnet restore src/Mizan.Api
+COPY --parents src/**/*.csproj ./
+RUN for app in Gateway/Mizan.Gateway Ledger/Mizan.Ledger.Api; do dotnet restore "src/$app" || exit; done
 
+# All of them in one go, because they share the building blocks.
 COPY .editorconfig ./
 COPY src src
-RUN dotnet publish src/Mizan.Api --no-restore --configuration Release --output /app
+RUN for app in Gateway/Mizan.Gateway Ledger/Mizan.Ledger.Api; do \
+      dotnet publish "src/$app" --no-restore --configuration Release --output "/apps/$app" || exit; done
 
 # This image has no shell and no package manager, and runs as a user without privileges.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS runtime
 WORKDIR /app
-COPY --from=build /app .
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "Mizan.Api.dll"]
+
+FROM runtime AS ledger
+COPY --from=build /apps/Ledger/Mizan.Ledger.Api .
+ENTRYPOINT ["dotnet", "Mizan.Ledger.Api.dll"]
+
+FROM runtime AS gateway
+COPY --from=build /apps/Gateway/Mizan.Gateway .
+ENTRYPOINT ["dotnet", "Mizan.Gateway.dll"]

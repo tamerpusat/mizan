@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../BuildingBlocks/Mizan.Database/Mizan.Database.csproj" />
+    <ProjectReference Include="../Mizan.Ledger.Application/Mizan.Ledger.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Databases remember the scripts by these names, which are older than the name of this project. -->
+    <EmbeddedResource Include="Migrations/*.sql" LogicalName="Mizan.Persistence.Migrations.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Sql/**/*.sql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mizan.ArchitectureTests" />
+    <InternalsVisibleTo Include="Mizan.Ledger.IntegrationTests" />
+  </ItemGroup>
+</Project>

@@ -7,9 +7,9 @@ transaction. Whoever reviews a change needs to see that.
 
 ## Decision
 
-Repositories use Dapper. Every statement is in a file under `src/Mizan.Persistence/Sql`, embedded into the
-assembly and reached by name through the class `Sql`. Dapper itself is only called by `DbSession`, which adds
-the running transaction and the cancellation token to every statement.
+Repositories use Dapper. Every statement is in a file under `src/Ledger/Mizan.Ledger.Persistence/Sql`, embedded
+into the assembly and reached by name through the class `Sql`. Dapper itself is only called by `DbSession`, which
+adds the running transaction and the cancellation token to every statement.
 
 Three tests make up for what a compiler cannot see:
 

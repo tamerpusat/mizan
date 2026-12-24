@@ -10,41 +10,63 @@
 # This is for demonstrations and tests on one computer. The passwords in it protect nothing, which is why
 # all ports are only open to this computer.
 
-services:
-  db:
-    image: postgres:17-alpine
-    # How PostgreSQL carries out a prepared statement depends on how large the tables were when it last counted
-    # them. A new database grows from nothing, so it counts every five seconds here instead of every minute.
-    command: [postgres, -c, autovacuum_naptime=5s]
-    environment:
-      POSTGRES_USER: mizan
-      POSTGRES_PASSWORD: mizan
-    volumes:
-      - db:/var/lib/postgresql/data
-    healthcheck:
-      # Over TCP, because the server that only sets up a new database does not listen there.
-      test: ["CMD", "pg_isready", "--host=localhost", "--username=mizan"]
-      interval: 1s
-      retries: 60
+# The same for every application.
+x-application: &application
+  restart: on-failure
 
-  api:
-    build: .
-    restart: on-failure
+x-environment: &environment
+  ASPNETCORE_ENVIRONMENT: Development
+  # Without the profile "monitoring" nobody listens there, and the reports are simply lost.
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://grafana:4317
+  OTEL_METRIC_EXPORT_INTERVAL: 5000
+
+x-database: &database
+  image: postgres:17-alpine
+  # How PostgreSQL carries out a prepared statement depends on how large the tables were when it last counted
+  # them. A new database grows from nothing, so it counts every five seconds here instead of every minute.
+  command: [postgres, -c, autovacuum_naptime=5s]
+  healthcheck:
+    # Over TCP, because the server that only sets up a new database does not listen there.
+    test: ["CMD-SHELL", "pg_isready --host=localhost --username=$$POSTGRES_USER"]
+    interval: 1s
+    retries: 60
+
+services:
+  # The only door to the outside. It serves the interface and passes everything else on.
+  gateway:
+    <<: *application
+    build:
+      target: gateway
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
-      # Kerberos is not used here, and looking for it fills the log with complaints. The pool only has to be a
-      # little larger than the number of requests that are worked on at once.
-      ConnectionStrings__Mizan: Host=db;Database=mizan;Username=mizan;Password=mizan;Gss Encryption Mode=Disable;Maximum Pool Size=30
+      <<: *environment
       # In the tests, hundreds of customers sign in from the same address.
       RateLimiting__AuthRequestsPerMinute: 1000
-      # Without the profile "monitoring" nobody listens there, and the reports are simply lost.
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://grafana:4317
-      OTEL_METRIC_EXPORT_INTERVAL: 5000
     depends_on:
-      db:
+      - ledger
+
+  # Customers, wallets, payments, and the books that prove them.
+  ledger:
+    <<: *application
+    build:
+      target: ledger
+    environment:
+      <<: *environment
+      # Kerberos is not used here, and looking for it fills the log with complaints. The pool only has to be a
+      # little larger than the number of requests that are worked on at once.
+      ConnectionStrings__Database: Host=ledger-db;Database=ledger;Username=ledger;Password=ledger;Gss Encryption Mode=Disable;Maximum Pool Size=30
+    depends_on:
+      ledger-db:
         condition: service_healthy
+
+  ledger-db:
+    <<: *database
+    environment:
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: ledger
+    volumes:
+      - ledger-db:/var/lib/postgresql/data
 
   # Grafana with everything it needs behind it, in one container: Prometheus for the measurements, Tempo for
   # the traces and Loki for the logs. Grafana Labs makes this image for development and demonstrations.
@@ -99,4 +121,4 @@ services:
     image: selenium/node-firefox:4.55.0-20261212
 
 volumes:
-  db:
+  ledger-db:

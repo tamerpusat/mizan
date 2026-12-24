@@ -2,8 +2,9 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentValidation;
-using Mizan.Application.Notifications;
-using Mizan.Domain.Ledger;
+using Mizan.Gateway;
+using Mizan.Ledger.Application.Notifications;
+using Mizan.Ledger.Domain.Transactions;
 
 namespace Mizan.ArchitectureTests;
 
@@ -36,6 +37,7 @@ public sealed partial class TranslationTests
         string[] needed =
         [
             .. ErrorCodes().Concat(ValidationCodes()).Concat(Find(CodePattern())).Select(code => $"error.{code}"),
+            $"error.{ServiceUnavailable.Code}",
             .. Enum.GetNames<NotificationKind>().Select(kind => $"notification.{kind}"),
             .. Enum.GetNames<TransactionType>().Select(type => $"transaction.{type}"),
             .. Currency.Supported.Select(currency => $"currency.{currency.Code}"),
@@ -45,12 +47,12 @@ public sealed partial class TranslationTests
         Turkish.Keys.ShouldBe(needed.Distinct(), ignoreOrder: true);
     }
 
-    /// <summary>The codes of all errors that the domain and the application declare, in fields or in methods.</summary>
+    /// <summary>The codes of all errors that are declared anywhere, in fields or in methods.</summary>
     private static IEnumerable<string> ErrorCodes()
     {
         const BindingFlags Declared = BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-        var catalogues = new[] { typeof(Money).Assembly, typeof(Announcement).Assembly }
+        var catalogues = Assemblies.All
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type.Name.EndsWith("Errors", StringComparison.Ordinal))
             .ToList();
@@ -72,7 +74,7 @@ public sealed partial class TranslationTests
 
     /// <summary>The codes of all validation rules. A rule without a code of its own has the name of its validator.</summary>
     private static IEnumerable<string> ValidationCodes() =>
-        from type in typeof(Announcement).Assembly.GetTypes()
+        from type in Assemblies.All.SelectMany(assembly => assembly.GetTypes())
         where type.IsAssignableTo(typeof(IValidator)) && type is { IsAbstract: false, ContainsGenericParameters: false }
         let validator = (IValidator)Activator.CreateInstance(type)!
         from rule in validator.CreateDescriptor().Rules
