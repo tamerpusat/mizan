@@ -1,0 +1,60 @@
+import { explain } from './i18n.js';
+import { session } from './session.js';
+
+/** Why a request was refused. The code says what the user is told, in their own language. */
+export class ApiError extends Error {
+  constructor(code, { detail, errors = {} } = {}) {
+    super(explain({ code, message: detail }));
+    this.fields = errors;
+  }
+}
+
+/** Names one intended payment. However often it is sent, the server carries it out once. */
+export const newIdempotencyKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+
+async function send(method, path, { body, idempotencyKey } = {}) {
+  const { user } = session;
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
+  if (user) headers.Authorization = `Bearer ${user.accessToken}`;
+
+  let response;
+  try {
+    response = await fetch(`/api/v1${path}`, { method, headers, body: body && JSON.stringify(body) });
+  } catch {
+    throw new ApiError(idempotencyKey ? 'Network.PaymentUnconfirmed' : 'Network.Unreachable');
+  }
+
+  if (response.ok) return response.status === 204 ? null : response.json();
+
+  if (response.status === 401 && user && user === session.user) session.expire();
+  if (response.status === 429) throw new ApiError('Network.TooManyAttempts');
+
+  const problem = await response.json().catch(() => ({}));
+  throw new ApiError(problem.code, problem);
+}
+
+const query = (parameters) =>
+  new URLSearchParams(Object.entries(parameters).filter(([, value]) => value)).toString();
+
+export const api = {
+  register: (body) => send('POST', '/auth/register', { body }),
+  login: (body) => send('POST', '/auth/login', { body }),
+
+  wallets: () => send('GET', '/wallets'),
+  openWallet: (currency) => send('POST', '/wallets', { body: { currency } }),
+  statement: (walletId, before) => send('GET', `/wallets/${walletId}/statement?${query({ limit: 10, before })}`),
+  deposit: (walletId, amount, idempotencyKey) =>
+    send('POST', `/wallets/${walletId}/deposits`, { body: { amount }, idempotencyKey }),
+  transfer: (body, idempotencyKey) => send('POST', '/transfers', { body, idempotencyKey }),
+  notifications: () => send('GET', '/notifications'),
+
+  trialBalance: () => send('GET', '/operations/trial-balance'),
+  transactions: (walletNumber) => send('GET', `/operations/transactions?${query({ limit: 20, walletNumber })}`),
+  reverse: (transactionId, reason) =>
+    send('POST', `/operations/transactions/${transactionId}/reversal`, { body: { reason } }),
+  freeze: (walletNumber) => send('POST', `/operations/wallets/${encodeURIComponent(walletNumber)}/freeze`),
+  unfreeze: (walletNumber) => send('POST', `/operations/wallets/${encodeURIComponent(walletNumber)}/unfreeze`),
+};
