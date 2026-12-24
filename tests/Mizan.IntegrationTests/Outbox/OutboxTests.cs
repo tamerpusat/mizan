@@ -1,0 +1,189 @@
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+using Mizan.Application.Abstractions.Messaging;
+using Mizan.Application.Abstractions.Persistence;
+using Mizan.Application.Notifications;
+using Mizan.Domain.Ledger;
+using Mizan.IntegrationTests.Infrastructure;
+using Mizan.Persistence.Outbox;
+
+namespace Mizan.IntegrationTests.Outbox;
+
+public sealed class OutboxTests(PostgresServer server)
+{
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_second_worker_neither_repeats_nor_waits_for_what_the_first_is_doing()
+    {
+        var handler = new PausingHandler(pauseAt: 10);
+        await using var app = await StartWithAsync(handler);
+        var sender = await app.NewWalletAsync(balance: 100);
+        var recipient = await app.NewWalletAsync(balance: 0);
+        await ProcessAllAsync(app);
+        await app.TransferAsync(sender, recipient, 10);
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        await app.TransferAsync(sender, recipient, 20);
+
+        // The first worker is stopped in the middle of the first event.
+        var firstWorker = ProcessAllAsync(app);
+        await handler.Paused.WaitAsync(Patience, Cancellation);
+
+        // The second one skips that event, handles the next, and then finds nothing left to do.
+        await ProcessAllAsync(app).WaitAsync(Patience, Cancellation);
+        handler.Handled.ShouldBe([20]);
+
+        handler.Resume();
+        await firstWorker.WaitAsync(Patience, Cancellation);
+        handler.Handled.ShouldBe([20, 10]);
+        (await CountAsync(app, "outbox_messages")).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_failing_handler_is_retried_later_and_does_not_hold_up_other_events()
+    {
+        var handler = new FailingHandler { FailuresLeft = 1 };
+        await using var app = await StartWithAsync(handler);
+        var sender = await app.NewWalletAsync(balance: 100);
+        var recipient = await app.NewWalletAsync(balance: 0);
+        await ProcessAllAsync(app);
+        await app.TransferAsync(sender, recipient, 10);
+        await app.TransferAsync(sender, recipient, 20);
+
+        // The first transfer's event fails, the second one's goes through.
+        await ProcessAllAsync(app);
+        handler.Handled.ShouldBe([20]);
+
+        // Not yet: the retry is due after two seconds.
+        await ProcessAllAsync(app);
+        handler.Handled.ShouldBe([20]);
+
+        app.Clock.Advance(TimeSpan.FromSeconds(2));
+        await ProcessAllAsync(app);
+        handler.Handled.ShouldBe([20, 10]);
+        (await CountAsync(app, "outbox_messages")).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task What_a_handler_wrote_before_failing_is_rolled_back()
+    {
+        var handler = new FailingHandler { FailuresLeft = 1 };
+        await using var app = await StartWithAsync(handler);
+        var sender = await app.NewWalletAsync(balance: 100);
+        var recipient = await app.NewWalletAsync(balance: 0);
+        await ProcessAllAsync(app);
+        var before = await CountAsync(app, "notifications");
+        await app.TransferAsync(sender, recipient, 10);
+
+        // The regular handler runs first and writes a notification, then the failing one throws.
+        await ProcessAllAsync(app);
+        (await CountAsync(app, "notifications")).ShouldBe(before);
+
+        app.Clock.Advance(TimeSpan.FromSeconds(2));
+        await ProcessAllAsync(app);
+        (await CountAsync(app, "notifications")).ShouldBe(before + 1);
+    }
+
+    [Fact]
+    public async Task An_event_that_never_succeeds_is_set_aside_with_its_error()
+    {
+        await using var app = await StartWithAsync(new FailingHandler { FailuresLeft = int.MaxValue });
+        var sender = await app.NewWalletAsync(balance: 100);
+        var recipient = await app.NewWalletAsync(balance: 0);
+        await ProcessAllAsync(app);
+        await app.TransferAsync(sender, recipient, 10);
+
+        for (var i = 0; i < OutboxProcessor.MaxAttempts + 3; i++)
+        {
+            await ProcessAllAsync(app);
+            app.Clock.Advance(TimeSpan.FromHours(1));
+        }
+
+        var message = (await app.QueryAsync<SetAside>(
+            "SELECT attempts, last_error, given_up_at IS NOT NULL AS given_up FROM outbox_messages")).ShouldHaveSingleItem();
+        message.Attempts.ShouldBe(OutboxProcessor.MaxAttempts);
+        message.LastError.ShouldContain("The mail server is down.");
+        message.GivenUp.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task An_event_that_arrives_twice_notifies_once()
+    {
+        await using var app = await ApplicationHost.StartAsync(server);
+        var wallet = await app.NewWalletAsync(balance: 0);
+        var announcement = new Announcement(
+            Guid.NewGuid(), NotificationKind.MoneyAdded, Money.Of(1, Currency.Try), app.Clock.GetUtcNow());
+
+        for (var i = 0; i < 2; i++)
+        {
+            await app.InScopeAsync(async services =>
+            {
+                await services.GetRequiredService<INotificationRepository>()
+                    .NotifyOwnerAsync(wallet.Id, announcement, Cancellation);
+                return true;
+            });
+        }
+
+        (await CountAsync(app, "notifications")).ShouldBe(1);
+    }
+
+    private Task<ApplicationHost> StartWithAsync(INotificationHandler<DomainEventNotification<MoneyTransferred>> handler) =>
+        ApplicationHost.StartAsync(server, services => services.AddSingleton(handler));
+
+    private static async Task ProcessAllAsync(ApplicationHost app)
+    {
+        while (await app.InScopeAsync(services =>
+            services.GetRequiredService<IOutboxProcessor>().ProcessNextAsync(Cancellation)))
+        {
+        }
+    }
+
+    private static async Task<long> CountAsync(ApplicationHost app, string table) =>
+        (await app.QueryAsync<long>($"SELECT count(*) FROM {table}")).Single();
+
+    private sealed record SetAside(int Attempts, string LastError, bool GivenUp);
+
+    private sealed class PausingHandler(decimal pauseAt) : INotificationHandler<DomainEventNotification<MoneyTransferred>>
+    {
+        private readonly TaskCompletionSource _paused = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _resumed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Paused => _paused.Task;
+
+        public List<decimal> Handled { get; } = [];
+
+        public void Resume() => _resumed.SetResult();
+
+        public async Task Handle(DomainEventNotification<MoneyTransferred> notification, CancellationToken cancellationToken)
+        {
+            if (notification.DomainEvent.Amount == pauseAt)
+            {
+                _paused.TrySetResult();
+                await _resumed.Task;
+            }
+
+            Handled.Add(notification.DomainEvent.Amount);
+        }
+    }
+
+    private sealed class FailingHandler : INotificationHandler<DomainEventNotification<MoneyTransferred>>
+    {
+        public int FailuresLeft { get; set; }
+
+        public List<decimal> Handled { get; } = [];
+
+        public Task Handle(DomainEventNotification<MoneyTransferred> notification, CancellationToken cancellationToken)
+        {
+            if (FailuresLeft > 0)
+            {
+                FailuresLeft--;
+                throw new TimeoutException("The mail server is down.");
+            }
+
+            Handled.Add(notification.DomainEvent.Amount);
+            return Task.CompletedTask;
+        }
+    }
+}

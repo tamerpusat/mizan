@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="TngTech.ArchUnitNET" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Mizan.Api/Mizan.Api.csproj" />
+    <None Include="../../src/Mizan.Api/wwwroot/i18n/*.json" LinkBase="wwwroot/i18n" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Mizan.Api/wwwroot/js/**/*.js" LinkBase="wwwroot/js" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
