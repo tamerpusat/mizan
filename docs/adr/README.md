@@ -1,0 +1,16 @@
+# Decisions
+
+Each record says what was decided, why, what else was possible, and what it costs.
+
+| | Decision |
+|---|---|
+| [0001](0001-layers.md) | Layers, with the data access layer in a project of its own |
+| [0002](0002-mediatr-12.md) | Stay on MediatR 12, the last free version |
+| [0003](0003-dapper-and-sql-files.md) | Dapper, with every statement in a `.sql` file |
+| [0004](0004-append-only-ledger.md) | An append-only ledger, guarded by the database itself |
+| [0005](0005-locks-in-a-fixed-order.md) | Lock wallets before reading them, in a fixed order |
+| [0006](0006-idempotency-in-the-transaction.md) | Save the idempotency key in the transaction of the payment |
+| [0007](0007-transactional-outbox.md) | Tell the rest of the system through a transactional outbox |
+| [0008](0008-results-and-exceptions.md) | Results for refusals, exceptions for accidents |
+| [0009](0009-codes-and-texts.md) | The server sends codes, the browser speaks the language |
+| [0010](0010-end-to-end-tests.md) | How the end-to-end tests are built |
