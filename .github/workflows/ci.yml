@@ -50,6 +50,11 @@ jobs:
           java-version: 21
           cache: maven
 
+      # Maven Central turns a download away now and then. That is no reason for a red build.
+      - name: Fetch Maven
+        working-directory: e2e
+        run: for pause in 10 30 60; do ./mvnw --version && exit; sleep $pause; done; ./mvnw --version
+
       - name: Start the application and a Selenium Grid
         run: docker compose --profile grid up --build --detach api selenium-hub ${{ matrix.browser }}
 
