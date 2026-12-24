@@ -1,0 +1,160 @@
+package dev.mizan.e2e.browser;
+
+import dev.mizan.e2e.config.Settings;
+import dev.mizan.e2e.text.Language;
+import java.net.URI;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import lombok.Getter;
+import org.openqa.selenium.By;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.bidi.browsingcontext.BrowsingContext;
+import org.openqa.selenium.bidi.browsingcontext.CaptureScreenshotParameters;
+import org.openqa.selenium.bidi.browsingcontext.CaptureScreenshotParameters.Origin;
+import org.openqa.selenium.bidi.module.LogInspector;
+import org.openqa.selenium.bidi.module.Network;
+import org.openqa.selenium.bidi.network.AddInterceptParameters;
+import org.openqa.selenium.bidi.network.InterceptPhase;
+import org.openqa.selenium.bidi.network.UrlPattern;
+import org.openqa.selenium.interactions.Actions;
+import org.openqa.selenium.remote.RemoteWebDriver;
+
+/** The browser of one person in one scenario, so nothing in it is ever left over from another test. */
+public final class Browser implements AutoCloseable {
+    /** An address of the site that runs no script. Opening it gives access to what the site remembers. */
+    private static final String QUIET_PLACE = "/health/live";
+
+    private final URI site;
+    private final BrowsingContext window;
+
+    @Getter
+    private final RemoteWebDriver driver;
+
+    @Getter
+    private final Ui ui;
+
+    /** Errors that a user would not see, but that a developer has to know about. */
+    @Getter
+    private final List<String> scriptErrors = new CopyOnWriteArrayList<>();
+
+    private Browser(Settings settings, RemoteWebDriver driver) {
+        this.site = settings.appUrl();
+        this.driver = driver;
+        this.ui = new Ui(driver, settings.patience());
+        this.window = new BrowsingContext(driver, driver.getWindowHandle());
+        new LogInspector(driver).onJavaScriptException(error -> scriptErrors.add(error.getText()));
+    }
+
+    public static Browser start(Settings settings, Device device) {
+        var driver = DriverFactory.start(settings);
+        try {
+            var browser = new Browser(settings, driver);
+            browser.window.setViewport(device.width(), device.height());
+            return browser;
+        } catch (RuntimeException e) {
+            // Otherwise nobody would ever close it, and a Grid only has so many.
+            driver.quit();
+            throw e;
+        }
+    }
+
+    /** Opens the site like someone who has never been there: it remembers nothing. */
+    public void visitForTheFirstTime() {
+        open("/");
+    }
+
+    public void visit(Language language) {
+        open(QUIET_PLACE);
+        remember(language);
+        open("/");
+    }
+
+    /**
+     * Opens the site like someone who has already signed in. Only the scenarios about signing in go through
+     * the form. For all others it would be a detour that costs time and that can fail.
+     */
+    public void visitSignedIn(String session, Language language) {
+        open(QUIET_PLACE);
+        remember(language);
+        driver.executeScript("sessionStorage.setItem('mizan.user', arguments[0])", session);
+        open("/");
+    }
+
+    public void reload() {
+        driver.navigate().refresh();
+    }
+
+    /** From now on the server turns this session down, just as it does when the time of a session is up. */
+    public void expireSession() {
+        driver.executeScript("""
+                const user = JSON.parse(sessionStorage.getItem('mizan.user'));
+                sessionStorage.setItem('mizan.user', JSON.stringify({ ...user, accessToken: 'expired' }));
+                """);
+        reload();
+    }
+
+    /** What the page tells screen readers and search engines about its language. */
+    public String declaredLanguage() {
+        return driver.findElement(By.tagName("html")).getDomAttribute("lang");
+    }
+
+    /**
+     * Lets the next request to this path reach the server, and cuts the connection before the answer gets
+     * here. To the user it looks as if nothing had happened, although it has.
+     */
+    public void loseNextAnswerFrom(String path) {
+        var network = new Network(driver);
+        network.onResponseStarted(response -> {
+            if (response.isBlocked()) {
+                response.getIntercepts().forEach(network::removeIntercept);
+                network.failRequest(response.getRequest().getRequestId());
+            }
+        });
+        network.addIntercept(new AddInterceptParameters(InterceptPhase.RESPONSE_STARTED)
+                .urlPattern(new UrlPattern().pathname(path)));
+    }
+
+    /** What is on the screen at this moment. */
+    public byte[] screenshot() {
+        return driver.getScreenshotAs(OutputType.BYTES);
+    }
+
+    /**
+     * A picture of the whole page that comes out the same every time.
+     *
+     * @param varying what differs from run to run, such as dates: CSS selectors, and the text to show instead
+     */
+    public byte[] photograph(Map<String, String> varying) {
+        // Out of the way, because a button looks different under the pointer. This takes two steps, because
+        // Firefox believes that the pointer starts at 0,0, whatever was clicked, and would skip going there.
+        new Actions(driver).moveToLocation(1, 1).moveToLocation(0, 0).perform();
+        driver.executeAsyncScript("""
+                const [varying, done] = arguments;
+                for (const [selector, text] of Object.entries(varying)) {
+                  for (const element of document.querySelectorAll(selector)) {
+                    element[element.matches('input') ? 'value' : 'textContent'] = text;
+                  }
+                }
+                for (const element of document.querySelectorAll('*')) element.style.scrollbarWidth = 'none';
+                document.activeElement?.blur();
+                document.fonts.ready.then(() => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+                """, varying);
+        var picture = window.captureScreenshot(new CaptureScreenshotParameters().origin(Origin.DOCUMENT));
+        return Base64.getDecoder().decode(picture);
+    }
+
+    @Override
+    public void close() {
+        driver.quit();
+    }
+
+    private void open(String path) {
+        driver.get(site.resolve(path).toString());
+    }
+
+    private void remember(Language language) {
+        driver.executeScript("localStorage.setItem('mizan.language', arguments[0])", language.code());
+    }
+}

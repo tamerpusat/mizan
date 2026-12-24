@@ -1,0 +1,108 @@
+package dev.mizan.e2e.cast;
+
+import dev.mizan.e2e.api.Account;
+import dev.mizan.e2e.api.MizanApi;
+import dev.mizan.e2e.api.Wallet;
+import dev.mizan.e2e.browser.Browser;
+import dev.mizan.e2e.browser.Device;
+import dev.mizan.e2e.config.Settings;
+import dev.mizan.e2e.pages.OperationsPage;
+import dev.mizan.e2e.pages.Screen;
+import dev.mizan.e2e.pages.SignInPage;
+import dev.mizan.e2e.pages.WalletsPage;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import lombok.Setter;
+
+/**
+ * Someone in a scenario. Their account, wallets and browser come into being when a step first needs them, so
+ * a scenario only pays for what it uses.
+ */
+@RequiredArgsConstructor(access = AccessLevel.PACKAGE)
+public final class Person implements AutoCloseable {
+    private final Settings settings;
+    private final MizanApi api;
+
+    @Getter
+    private final String name;
+
+    @Getter
+    private final String email;
+
+    @Getter
+    private final String password;
+
+    /** How this person gets into the system without a browser. */
+    private final Supplier<Account> entrance;
+
+    private final Map<String, Wallet> wallets = new HashMap<>();
+    private Account account;
+    private Browser browser;
+
+    @Setter
+    private Device device = Device.DESKTOP;
+
+    public Account account() {
+        if (account == null) {
+            account = entrance.get();
+        }
+        return account;
+    }
+
+    public Wallet wallet(String currency) {
+        return wallets.computeIfAbsent(currency, missing -> api.openWallet(account(), missing));
+    }
+
+    /** The browser of this person. It opens the site signed in, unless an earlier step came another way. */
+    public Browser browser() {
+        if (browser == null) {
+            var session = account().session();
+            newBrowser().visitSignedIn(session, settings.language());
+        }
+        return browser;
+    }
+
+    /** Opens the browser without the site, for the steps in which arriving is what matters. */
+    public Browser newBrowser() {
+        close();
+        browser = Browser.start(settings, device);
+        return browser;
+    }
+
+    public Optional<Browser> openBrowser() {
+        return Optional.ofNullable(browser);
+    }
+
+    /** The door of the site, where this person arrives if they are not there yet. */
+    public SignInPage signInPage() {
+        if (browser == null) {
+            newBrowser().visit(settings.language());
+        }
+        return new SignInPage(browser.ui());
+    }
+
+    public WalletsPage walletsPage() {
+        return new WalletsPage(browser().ui());
+    }
+
+    public OperationsPage operationsPage() {
+        return new OperationsPage(browser().ui());
+    }
+
+    public Screen screen() {
+        return new Screen(browser().ui());
+    }
+
+    @Override
+    public void close() {
+        if (browser != null) {
+            browser.close();
+            browser = null;
+        }
+    }
+}
