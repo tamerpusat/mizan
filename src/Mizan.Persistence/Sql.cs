@@ -62,6 +62,7 @@ internal static class Sql
     internal static class Outbox
     {
         public static readonly string Delete = SqlFile.Read("Outbox.Delete");
+        public static readonly string GetBacklog = SqlFile.Read("Outbox.GetBacklog");
         public static readonly string Insert = SqlFile.Read("Outbox.Insert");
         public static readonly string LockNext = SqlFile.Read("Outbox.LockNext");
         public static readonly string RecordFailure = SqlFile.Read("Outbox.RecordFailure");

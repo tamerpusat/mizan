@@ -14,3 +14,4 @@ Each record says what was decided, why, what else was possible, and what it cost
 | [0008](0008-results-and-exceptions.md) | Results for refusals, exceptions for accidents |
 | [0009](0009-codes-and-texts.md) | The server sends codes, the browser speaks the language |
 | [0010](0010-end-to-end-tests.md) | How the end-to-end tests are built |
+| [0011](0011-telemetry.md) | Measure with OpenTelemetry, and test what is measured |

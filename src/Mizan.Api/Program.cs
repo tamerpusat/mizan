@@ -16,7 +16,8 @@ builder.Services
     .AddApplication()
     .AddPersistence(connectionString)
     .AddInfrastructure()
-    .AddApi(builder.Configuration);
+    .AddApi(builder.Configuration)
+    .AddTelemetryExport(builder.Configuration);
 
 var app = builder.Build();
 

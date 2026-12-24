@@ -69,22 +69,35 @@ Every use case runs through the same MediatR pipeline:
 
 ```mermaid
 flowchart LR
-    Logging --> Validation --> Transaction --> Idempotency --> Handler
+    Telemetry --> Logging --> Validation --> Transaction --> Idempotency --> Handler
 ```
 
 So a handler contains its use case and nothing else. A good place to start reading is
 [`TransferMoneyHandler`](src/Mizan.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
 
 Why it is built like this, what the alternatives were and what it costs is written down in
-[ten short records](docs/adr/README.md).
+[eleven short records](docs/adr/README.md).
+
+## What it is doing right now
+
+```bash
+docker compose --profile monitoring up --build
+```
+
+This also starts Grafana on <http://localhost:3000>. The dashboard shows how long payments take, how many are
+refused and why, and how late the news about them arrives. Every dot in *How long a payment takes* is a payment,
+and leads to its trace: statement by statement, up to the news for its recipient.
+
+Six alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
+is done with OpenTelemetry, so any other product can take the place of Grafana.
 
 ## Tests
 
 | Tests | How many | They need |
 |---|---|---|
-| Unit tests | 69 | nothing |
-| Architecture tests, which keep the layers apart | 14 | nothing |
-| Integration tests with a real PostgreSQL | 52 | Docker |
+| Unit tests | 73 | nothing |
+| Architecture tests, which keep the layers apart | 15 | nothing |
+| Integration tests with a real PostgreSQL | 56 | Docker |
 | End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 46 | Docker and Java 21 |
 
 With the .NET 10 SDK, this runs the first three:

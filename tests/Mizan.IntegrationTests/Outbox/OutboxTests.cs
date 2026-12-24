@@ -1,7 +1,10 @@
+using System.Diagnostics;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Mizan.Application.Abstractions.Messaging;
 using Mizan.Application.Abstractions.Persistence;
+using Mizan.Application.Diagnostics;
 using Mizan.Application.Notifications;
 using Mizan.Domain.Ledger;
 using Mizan.IntegrationTests.Infrastructure;
@@ -129,6 +132,95 @@ public sealed class OutboxTests(PostgresServer server)
         (await CountAsync(app, "notifications")).ShouldBe(1);
     }
 
+    [Fact]
+    public async Task It_is_measured_how_late_the_news_is_and_how_often_it_fails()
+    {
+        await using var app = await StartWithAsync(new FailingHandler { FailuresLeft = 1 });
+        var sender = await app.NewWalletAsync(balance: 100);
+        var recipient = await app.NewWalletAsync(balance: 0);
+        await ProcessAllAsync(app);
+        using var delays = new MetricCollector<double>(app.Meters, Telemetry.Name, "mizan.outbox.delay");
+        using var failures = new MetricCollector<long>(app.Meters, Telemetry.Name, "mizan.outbox.failures");
+        await app.TransferAsync(sender, recipient, 10);
+
+        // Nobody looks for three seconds, and then the first attempt fails. The second is due two seconds later.
+        app.Clock.Advance(TimeSpan.FromSeconds(3));
+        await ProcessAllAsync(app);
+        delays.GetMeasurementSnapshot().ShouldBeEmpty();
+        failures.GetMeasurementSnapshot().ShouldHaveSingleItem().Tags["mizan.event"].ShouldBe(nameof(MoneyTransferred));
+
+        app.Clock.Advance(TimeSpan.FromSeconds(2));
+        await ProcessAllAsync(app);
+        delays.GetMeasurementSnapshot().ShouldHaveSingleItem().Value.ShouldBe(5);
+        failures.GetMeasurementSnapshot().Count.ShouldBe(1);
+    }
+
+    /// <summary>An event that failed waits on purpose. Only one that nobody has tried shows that the workers are behind.</summary>
+    [Fact]
+    public async Task What_is_waiting_can_be_told_apart()
+    {
+        await using var app = await StartWithAsync(new FailingHandler { FailuresLeft = int.MaxValue });
+        var sender = await app.NewWalletAsync(balance: 100);
+        var recipient = await app.NewWalletAsync(balance: 0);
+        await ProcessAllAsync(app);
+        (await BacklogAsync(app)).ShouldBe(new OutboxBacklog(Waiting: 0, OldestUntried: null, GivenUp: 0));
+
+        await app.TransferAsync(sender, recipient, 10);
+        var transferredAt = app.Clock.GetUtcNow();
+        app.Clock.Advance(TimeSpan.FromSeconds(1));
+        await app.TransferAsync(sender, recipient, 20);
+        (await BacklogAsync(app)).ShouldBe(new OutboxBacklog(Waiting: 2, OldestUntried: transferredAt, GivenUp: 0));
+
+        await ProcessAllAsync(app);
+        (await BacklogAsync(app)).ShouldBe(new OutboxBacklog(Waiting: 2, OldestUntried: null, GivenUp: 0));
+
+        for (var i = 0; i < OutboxProcessor.MaxAttempts; i++)
+        {
+            app.Clock.Advance(TimeSpan.FromHours(1));
+            await ProcessAllAsync(app);
+        }
+
+        (await BacklogAsync(app)).ShouldBe(new OutboxBacklog(Waiting: 0, OldestUntried: null, GivenUp: 2));
+    }
+
+    [Fact]
+    public async Task The_trace_of_a_payment_goes_on_in_what_happens_because_of_it()
+    {
+        var spans = new List<Activity>();
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == Telemetry.Name,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllData,
+            ActivityStopped = span =>
+            {
+                lock (spans)
+                {
+                    spans.Add(span);
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+        await using var app = await ApplicationHost.StartAsync(server);
+        var sender = await app.NewWalletAsync(balance: 100);
+        var recipient = await app.NewWalletAsync(balance: 0);
+
+        ActivityTraceId trace;
+        using (var request = new Activity("request").Start())
+        {
+            trace = request.TraceId;
+            await app.TransferAsync(sender, recipient, 10);
+        }
+
+        await ProcessAllAsync(app);
+
+        lock (spans)
+        {
+            var payment = spans.Where(span => span.TraceId == trace).ToList();
+            payment.Select(span => span.OperationName).ShouldBe(["TransferMoneyCommand", "process MoneyTransferred"]);
+            payment[1].ParentSpanId.ShouldBe(payment[0].SpanId);
+        }
+    }
+
     private Task<ApplicationHost> StartWithAsync(INotificationHandler<DomainEventNotification<MoneyTransferred>> handler) =>
         ApplicationHost.StartAsync(server, services => services.AddSingleton(handler));
 
@@ -139,6 +231,9 @@ public sealed class OutboxTests(PostgresServer server)
         {
         }
     }
+
+    private static Task<OutboxBacklog> BacklogAsync(ApplicationHost app) => app.InScopeAsync(services =>
+        services.GetRequiredService<IOutboxQueries>().GetBacklogAsync(Cancellation));
 
     private static async Task<long> CountAsync(ApplicationHost app, string table) =>
         (await app.QueryAsync<long>($"SELECT count(*) FROM {table}")).Single();

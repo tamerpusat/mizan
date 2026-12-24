@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="OpenTelemetry.Exporter.InMemory" />
     <PackageReference Include="Testcontainers.PostgreSql" />
   </ItemGroup>
 
@@ -11,5 +13,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Mizan.Api/Mizan.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="../../ops/**" LinkBase="ops" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

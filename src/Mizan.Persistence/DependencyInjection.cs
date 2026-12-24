@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Mizan.Application.Abstractions.Persistence;
@@ -19,7 +20,7 @@ public static class DependencyInjection
     {
         DapperConfiguration.Apply();
 
-        services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
+        services.AddSingleton(_ => CreateDataSource(connectionString));
         services.AddSingleton(provider => new DatabaseMigrator(
             connectionString, provider.GetRequiredService<ILogger<DatabaseMigrator>>()));
 
@@ -35,11 +36,23 @@ public static class DependencyInjection
         services.AddScoped<IWalletQueries, WalletQueries>();
         services.AddScoped<IOperationsQueries, OperationsQueries>();
 
+        services.AddSingleton<OutboxMetrics>();
         services.AddScoped<OutboxWriter>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
+        services.AddScoped<IOutboxQueries, OutboxQueries>();
 
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 
         return services;
+    }
+
+    private static NpgsqlDataSource CreateDataSource(string connectionString)
+    {
+        var builder = new NpgsqlDataSourceBuilder(connectionString) { Name = "mizan" };
+        builder.ConfigureTracing(tracing => tracing
+            // The outbox asks for new events all the time. Without this, every time would be a trace of its own.
+            .ConfigureCommandFilter(_ => Activity.Current is not null)
+            .ConfigureCommandSpanNameProvider(command => SqlFile.NameOf(command.CommandText)));
+        return builder.Build();
     }
 }

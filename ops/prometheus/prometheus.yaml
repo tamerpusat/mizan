@@ -1,0 +1,18 @@
+# For the Prometheus inside the Grafana image of compose.yaml. The application sends its measurements itself,
+# so there is nothing to scrape.
+global:
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yaml
+
+otlp:
+  promote_resource_attributes:
+    - service.name
+    - service.instance.id
+    - service.version
+
+storage:
+  tsdb:
+    # Several instances report on their own, and one of them may be a little late.
+    out_of_order_time_window: 10m

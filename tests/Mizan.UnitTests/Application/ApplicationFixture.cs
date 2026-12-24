@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -34,8 +35,9 @@ internal sealed class ApplicationFixture : IDisposable
 
         _services = new ServiceCollection()
             .AddLogging()
+            .AddMetrics()
             .AddApplication()
-            .AddSingleton<TimeProvider>(new FakeTimeProvider(TestData.Now))
+            .AddSingleton<TimeProvider>(Clock)
             .AddSingleton(CurrentUser)
             .AddSingleton(IdempotencyStore)
             .AddSingleton(Ledger)
@@ -50,11 +52,16 @@ internal sealed class ApplicationFixture : IDisposable
             .BuildServiceProvider();
 
         Sender = _services.GetRequiredService<ISender>();
+        Meters = _services.GetRequiredService<IMeterFactory>();
     }
 
     public Guid UserId { get; } = Guid.NewGuid();
 
     public ISender Sender { get; }
+
+    public IMeterFactory Meters { get; }
+
+    public FakeTimeProvider Clock { get; } = new(TestData.Now);
 
     public ICurrentUser CurrentUser { get; } = Substitute.For<ICurrentUser>();
 

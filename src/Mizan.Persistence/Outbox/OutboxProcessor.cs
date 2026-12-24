@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using MediatR;
 using Microsoft.Extensions.Logging;
 using Mizan.Application.Abstractions.Messaging;
 using Mizan.Application.Abstractions.Persistence;
+using Mizan.Application.Diagnostics;
 using Mizan.SharedKernel;
 
 namespace Mizan.Persistence.Outbox;
@@ -11,7 +13,11 @@ namespace Mizan.Persistence.Outbox;
 /// the same connection, what they write to this database happens exactly once.
 /// </summary>
 internal sealed partial class OutboxProcessor(
-    DbSession session, IPublisher publisher, TimeProvider clock, ILogger<OutboxProcessor> logger) : IOutboxProcessor
+    DbSession session,
+    IPublisher publisher,
+    OutboxMetrics metrics,
+    TimeProvider clock,
+    ILogger<OutboxProcessor> logger) : IOutboxProcessor
 {
     public const int MaxAttempts = 8;
 
@@ -28,6 +34,9 @@ internal sealed partial class OutboxProcessor(
             return false;
         }
 
+        using var span = ContinueTraceOf(message);
+        var isHandled = true;
+
         await transaction.SetSavepointAsync(BeforeHandlers, cancellationToken);
         try
         {
@@ -42,10 +51,31 @@ internal sealed partial class OutboxProcessor(
             // pick it up before the failure has been recorded.
             await transaction.RollBackToSavepointAsync(BeforeHandlers, cancellationToken);
             await RecordFailureAsync(message, exception, cancellationToken);
+
+            isHandled = false;
+            span?.SetStatus(ActivityStatusCode.Error);
+            span?.AddException(exception);
         }
 
         await transaction.CommitAsync(cancellationToken);
+
+        if (isHandled)
+        {
+            metrics.RecordHandled(message.Type, clock.GetUtcNow() - message.OccurredAt);
+        }
+        else
+        {
+            metrics.RecordFailure(message.Type);
+        }
+
         return true;
+    }
+
+    /// <summary>Whoever looks at the trace of a payment also sees what happened afterwards because of it.</summary>
+    private static Activity? ContinueTraceOf(OutboxMessage message)
+    {
+        _ = ActivityContext.TryParse(message.TraceParent, traceState: null, isRemote: true, out var origin);
+        return Telemetry.Spans.StartActivity($"process {message.Type}", ActivityKind.Consumer, origin);
     }
 
     private static object ToNotification(OutboxMessage message)
@@ -90,5 +120,6 @@ internal sealed partial class OutboxProcessor(
     [LoggerMessage(Level = LogLevel.Error, Message = "Outbox message {Id} ({Type}) failed {Attempt} times and will not be retried")]
     private partial void LogGivenUp(Exception exception, Guid id, string type, int attempt);
 
-    private sealed record OutboxMessage(Guid Id, string Type, string Payload, int Attempts);
+    private sealed record OutboxMessage(
+        Guid Id, string Type, string Payload, DateTimeOffset OccurredAt, int Attempts, string? TraceParent);
 }

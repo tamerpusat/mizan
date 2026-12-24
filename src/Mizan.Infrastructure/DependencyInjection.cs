@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, PasswordHasher>();
 
         services.AddHostedService<OutboxWorker>();
+        services.AddHostedService<OutboxMonitor>();
 
         return services;
     }

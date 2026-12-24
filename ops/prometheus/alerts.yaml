@@ -1,0 +1,70 @@
+# When somebody should be woken up, or at least told. What to do then is in docs/runbook.md.
+#
+# The tests are next door, in alerts.test.yaml: docker compose run --rm alert-tests
+groups:
+  - name: mizan
+    rules:
+      - alert: PaymentsFail
+        expr: |
+          sum(rate(mizan_use_case_duration_seconds_count{mizan_use_case="TransferMoneyCommand", mizan_outcome="failed"}[5m]))
+            / sum(rate(mizan_use_case_duration_seconds_count{mizan_use_case="TransferMoneyCommand"}[5m]))
+            > 0.01
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of all payments end with an error"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#paymentsfail
+
+      - alert: PaymentsAreSlow
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(mizan_use_case_duration_seconds_bucket{mizan_use_case="TransferMoneyCommand"}[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "One payment in twenty takes longer than {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#paymentsareslow
+
+      - alert: NewsIsStuck
+        expr: max(mizan_outbox_oldest_seconds) > 60
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nobody has touched the oldest event in the outbox for {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#newsisstuck
+
+      - alert: NewsWasGivenUp
+        expr: max(mizan_outbox_given_up) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} events failed too often and wait for a person"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#newswasgivenup
+
+      - alert: ConnectionsRunOut
+        expr: |
+          max by (service_instance_id) (db_client_connection_count{db_client_connection_pool_name="mizan", db_client_connection_state="used"})
+            / max by (service_instance_id) (db_client_connection_max{db_client_connection_pool_name="mizan"})
+            > 0.8
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An instance uses {{ $value | humanizePercentage }} of its database connections"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#connectionsrunout
+
+      # The outbox is counted every ten seconds. If no instance reports it, none of them is running, or none
+      # of them can reach the database.
+      - alert: ApplicationIsSilent
+        # Not just absent(), which would still see the last report for minutes.
+        expr: absent_over_time(mizan_outbox_waiting[1m])
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No instance of the application reports anything about its database"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#applicationissilent

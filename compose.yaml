@@ -1,6 +1,9 @@
 # The application on http://localhost:8080:
 #   docker compose up --build
 #
+# The same with Grafana on http://localhost:3000, which shows what the application does:
+#   docker compose --profile monitoring up --build
+#
 # The same with a Selenium Grid next to it, for the tests in e2e:
 #   docker compose --profile grid up --build
 #
@@ -27,12 +30,41 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
-      ConnectionStrings__Mizan: Host=db;Database=mizan;Username=mizan;Password=mizan
+      # Kerberos is not used here, and looking for it fills the log with complaints.
+      ConnectionStrings__Mizan: Host=db;Database=mizan;Username=mizan;Password=mizan;Gss Encryption Mode=Disable
       # In the tests, hundreds of customers sign in from the same address.
       RateLimiting__AuthRequestsPerMinute: 1000
+      # Without the profile "monitoring" nobody listens there, and the reports are simply lost.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://grafana:4317
+      OTEL_METRIC_EXPORT_INTERVAL: 5000
     depends_on:
       db:
         condition: service_healthy
+
+  # Grafana with everything it needs behind it, in one container: Prometheus for the measurements, Tempo for
+  # the traces and Loki for the logs. Grafana Labs makes this image for development and demonstrations.
+  grafana:
+    image: grafana/otel-lgtm:0.44.0
+    profiles: [monitoring]
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /otel-lgtm/mizan.json
+      # An instance that is gone should not be in the charts for another five minutes.
+      PROMETHEUS_EXTRA_ARGS: --query.lookback-delta=1m
+    volumes:
+      - ./ops/grafana/mizan.json:/otel-lgtm/mizan.json:ro
+      - ./ops/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/mizan.yaml:ro
+      - ./ops/prometheus/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./ops/prometheus/alerts.yaml:/otel-lgtm/alerts.yaml:ro
+
+  # docker compose run --rm alert-tests
+  alert-tests:
+    image: prom/prometheus:v3.17.0
+    profiles: [tests]
+    entrypoint: [promtool, test, rules, /rules/alerts.test.yaml]
+    volumes:
+      - ./ops/prometheus:/rules:ro
 
   selenium-hub:
     image: selenium/hub:4.55.0-20261212

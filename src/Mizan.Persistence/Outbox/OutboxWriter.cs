@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Mizan.SharedKernel;
 
 namespace Mizan.Persistence.Outbox;
@@ -20,6 +21,7 @@ internal sealed class OutboxWriter(DbSession session)
                     Type = DomainEventSerializer.NameOf(domainEvent),
                     Payload = DomainEventSerializer.Serialize(domainEvent),
                     domainEvent.OccurredAt,
+                    TraceParent = Activity.Current?.Id,
                 },
                 cancellationToken);
         }

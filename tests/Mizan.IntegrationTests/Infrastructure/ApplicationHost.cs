@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -25,6 +26,7 @@ internal sealed class ApplicationHost : IAsyncDisposable
     {
         var services = new ServiceCollection()
             .AddLogging()
+            .AddMetrics()
             .AddApplication()
             .AddPersistence(connectionString)
             .AddSingleton<TimeProvider>(Clock)
@@ -35,6 +37,8 @@ internal sealed class ApplicationHost : IAsyncDisposable
     }
 
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 1, 15, 9, 30, 0, TimeSpan.Zero));
+
+    public IMeterFactory Meters => _services.GetRequiredService<IMeterFactory>();
 
     public static async Task<ApplicationHost> StartAsync(
         PostgresServer server, Action<IServiceCollection>? configure = null) =>

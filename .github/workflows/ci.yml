@@ -32,6 +32,9 @@ jobs:
       - name: Run the unit, architecture and integration tests
         run: dotnet test --configuration Release --no-build
 
+      - name: Test the alerts
+        run: docker compose run --rm alert-tests
+
   scenarios:
     name: Scenarios (${{ matrix.browser }}, ${{ matrix.language }})
     runs-on: ubuntu-24.04

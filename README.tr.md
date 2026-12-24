@@ -69,7 +69,7 @@ Her istek aynı MediatR pipeline'ından geçiyor:
 
 ```mermaid
 flowchart LR
-    Logging --> Validation --> Transaction --> Idempotency --> Handler
+    Telemetry --> Logging --> Validation --> Transaction --> Idempotency --> Handler
 ```
 
 Bu yüzden bir handler'da yalnızca kendi işi var. Koda
@@ -77,15 +77,28 @@ Bu yüzden bir handler'da yalnızca kendi işi var. Koda
 bir fikir.
 
 Neden böyle yapıldığı, başka hangi yolların olduğu ve seçilen yolun bedeli
-[on kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
+[on bir kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
+
+## Şu anda ne yapıyor?
+
+```bash
+docker compose --profile monitoring up --build
+```
+
+Bu komut Grafana'yı da başlatıyor: <http://localhost:3000>. Pano, ödemelerin ne kadar sürdüğünü, kaçının neden
+reddedildiğini ve haberlerin ne kadar geciktiğini gösteriyor. *How long a payment takes* grafiğindeki her nokta bir
+ödeme ve tıklayınca o ödemenin izini açıyor: alıcısına giden habere kadar, sorgu sorgu.
+
+Altı alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
+bölümü var. Ölçümler OpenTelemetry ile yapılıyor, yani Grafana'nın yerine başka herhangi bir ürün de geçebilir.
 
 ## Testler
 
 | Testler | Sayısı | Gerekenler |
 |---|---|---|
-| Birim testleri | 69 | hiçbir şey |
-| Katmanları birbirinden ayrı tutan mimari testleri | 14 | hiçbir şey |
-| Gerçek PostgreSQL ile entegrasyon testleri | 52 | Docker |
+| Birim testleri | 73 | hiçbir şey |
+| Katmanları birbirinden ayrı tutan mimari testleri | 15 | hiçbir şey |
+| Gerçek PostgreSQL ile entegrasyon testleri | 56 | Docker |
 | Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 46 | Docker ve Java 21 |
 
 İlk üçünü .NET 10 SDK ile şu komut çalıştırıyor:
