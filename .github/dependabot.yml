@@ -1,0 +1,45 @@
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # MediatR needs a commercial licence from version 13 on: docs/adr/0002-mediatr-12.md
+      - dependency-name: MediatR
+        versions: [">= 13"]
+    groups:
+      packages:
+        patterns: ["*"]
+
+  - package-ecosystem: maven
+    directory: /e2e
+    schedule:
+      interval: monthly
+    groups:
+      packages:
+        patterns: ["*"]
+
+  # The browsers are part of this. A new version can draw things differently, and then the scenarios
+  # about screens fail until somebody has looked at the new pictures and approved them.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      images:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
