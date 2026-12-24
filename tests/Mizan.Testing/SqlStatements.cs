@@ -45,7 +45,7 @@ public sealed partial class SqlStatements(Type catalogue)
     }
 
     public void ShouldAllBeUsed() =>
-        Statements().Select(statement => statement.Name).ShouldBe(new SqlFolder(catalogue.Assembly).Names, ignoreOrder: true);
+        Statements().Select(statement => statement.Name).ShouldBe(new SqlFolder(catalogue).Names, ignoreOrder: true);
 
     private IEnumerable<(string Name, string Sql)> Statements() =>
         from folder in catalogue.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Static)

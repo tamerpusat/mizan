@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Using Include="Mizan.Testing" />
+    <Using Include="System.Net" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Notifications/Mizan.Notifications/Mizan.Notifications.csproj" />
+    <ProjectReference Include="../Mizan.Testing/Mizan.Testing.csproj" />
+  </ItemGroup>
+</Project>

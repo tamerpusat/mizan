@@ -94,10 +94,8 @@ public sealed class LedgerTransactionTests
         var transaction = Transfer(source, destination, 40).Value;
 
         var raised = transaction.DequeueDomainEvents().ShouldHaveSingleItem().ShouldBeOfType<MoneyTransferred>();
-        raised.TransactionId.ShouldBe(transaction.Id);
-        raised.SourceWalletId.ShouldBe(source.Id);
-        raised.DestinationWalletId.ShouldBe(destination.Id);
-        raised.Amount.ShouldBe(40);
+        raised.ShouldBe(new MoneyTransferred(
+            raised.EventId, Now, transaction.Id, Lira(40), source.Identity, destination.Identity));
         transaction.DequeueDomainEvents().ShouldBeEmpty();
     }
 
@@ -148,7 +146,7 @@ public sealed class LedgerTransactionTests
         var source = WalletWith(100);
         var destination = WalletWith(0);
         var original = Transfer(source, destination, 60).Value;
-        destination.Freeze();
+        destination.Freeze(Now);
 
         LedgerTransaction.Reverse(original, [source, destination], "Fraud", Actor, Now).IsSuccess.ShouldBeTrue();
 

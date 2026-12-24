@@ -1,0 +1,31 @@
+using Mizan.UseCases.Messaging;
+
+namespace Mizan.Notifications.Application.Messages;
+
+// What this service hears from the ledger. The ledger says more, but only what is needed here is written down. So it
+// can change everything else without anybody here noticing.
+
+[MessageName("ledger.events.money-deposited.v1")]
+internal sealed record MoneyDeposited(decimal Amount, string Currency, Reader To);
+
+[MessageName("ledger.events.money-transferred.v1")]
+internal sealed record MoneyTransferred(decimal Amount, string Currency, Counterparty From, Reader To);
+
+/// <param name="Amount">How much money went back.</param>
+/// <param name="Currency">The currency of all wallets that are involved.</param>
+/// <param name="From">Who had to give it back.</param>
+/// <param name="To">Who has got it back. Null if it was a deposit.</param>
+[MessageName("ledger.events.transaction-reversed.v1")]
+internal sealed record TransactionReversed(decimal Amount, string Currency, Reader From, Reader? To);
+
+[MessageName("ledger.events.wallet-frozen.v1")]
+internal sealed record WalletFrozen(Reader Wallet, string Currency);
+
+[MessageName("ledger.events.wallet-unfrozen.v1")]
+internal sealed record WalletUnfrozen(Reader Wallet, string Currency);
+
+/// <summary>The owner of a wallet who is told what has happened.</summary>
+internal sealed record Reader(Guid OwnerId);
+
+/// <summary>The owner of a wallet whose name is mentioned.</summary>
+internal sealed record Counterparty(string OwnerName);

@@ -2,6 +2,7 @@
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Mizan.Database/Mizan.Database.csproj" />
     <Project Path="src/BuildingBlocks/Mizan.Hosting/Mizan.Hosting.csproj" />
+    <Project Path="src/BuildingBlocks/Mizan.Messaging/Mizan.Messaging.csproj" />
     <Project Path="src/BuildingBlocks/Mizan.SharedKernel/Mizan.SharedKernel.csproj" />
     <Project Path="src/BuildingBlocks/Mizan.UseCases/Mizan.UseCases.csproj" />
   </Folder>
@@ -15,11 +16,16 @@
     <Project Path="src/Ledger/Mizan.Ledger.Infrastructure/Mizan.Ledger.Infrastructure.csproj" />
     <Project Path="src/Ledger/Mizan.Ledger.Persistence/Mizan.Ledger.Persistence.csproj" />
   </Folder>
+  <Folder Name="/src/Notifications/">
+    <Project Path="src/Notifications/Mizan.Notifications/Mizan.Notifications.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mizan.ArchitectureTests/Mizan.ArchitectureTests.csproj" />
+    <Project Path="tests/Mizan.BuildingBlocks.Tests/Mizan.BuildingBlocks.Tests.csproj" />
     <Project Path="tests/Mizan.Gateway.Tests/Mizan.Gateway.Tests.csproj" />
     <Project Path="tests/Mizan.Ledger.IntegrationTests/Mizan.Ledger.IntegrationTests.csproj" />
     <Project Path="tests/Mizan.Ledger.UnitTests/Mizan.Ledger.UnitTests.csproj" />
+    <Project Path="tests/Mizan.Notifications.Tests/Mizan.Notifications.Tests.csproj" />
     <Project Path="tests/Mizan.Testing/Mizan.Testing.csproj" />
   </Folder>
 </Solution>

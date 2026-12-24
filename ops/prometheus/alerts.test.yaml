@@ -29,16 +29,33 @@ tests:
         values: 0+995x80
       - series: aspnetcore_rate_limiting_requests_total{service_name="ledger", aspnetcore_rate_limiting_result="global_limiter"}
         values: 0+5x20 350+250x3 1105+5x55
-      # A short delay is not worth an alert.
-      - series: mizan_outbox_oldest_seconds
+      # A short delay is not worth an alert. Neither is a moment without anybody who listens, as with every new version.
+      - series: mizan_outbox_oldest_seconds{service_name="ledger"}
         values: 0x20 90x3 0x57
-      - series: mizan_outbox_given_up
+      - series: mizan_inbox_oldest_seconds{service_name="notifications"}
+        values: 0x20 90x3 0x57
+      - series: rabbitmq_detailed_queue_consumers{queue="notifications"}
+        values: 2x20 0x3 2x57
+      - series: mizan_inbox_given_up{service_name="notifications"}
         values: 0x80
-      - series: mizan_outbox_waiting
+      # Nobody has to listen to this queue. Only its being empty matters.
+      - series: rabbitmq_detailed_queue_consumers{queue="dead-letters"}
+        values: 0x80
+      - series: rabbitmq_detailed_queue_messages{queue="dead-letters"}
+        values: 0x80
+      - series: rabbitmq_detailed_queue_messages{queue="notifications"}
+        values: 50x80
+      - series: dotnet_process_cpu_time_seconds_total{service_name="gateway"}
+        values: 0+1x80
+      - series: mizan_outbox_waiting{service_name="ledger"}
         values: 5x80
-      - series: db_client_connection_count{service_instance_id="a", db_client_connection_pool_name="ledger", db_client_connection_state="used"}
+      - series: mizan_outbox_waiting{service_name="notifications"}
+        values: 0x80
+      - series: db_client_connection_count{service_name="ledger", service_instance_id="a", db_client_connection_state="used"}
         values: 85x80
-      - series: db_client_connection_max{service_instance_id="a", db_client_connection_pool_name="ledger"}
+      - series: db_client_connection_count{service_name="ledger", service_instance_id="a", db_client_connection_state="idle"}
+        values: 95x80
+      - series: db_client_connection_max{service_name="ledger", service_instance_id="a"}
         values: 100x80
     alert_rule_test: &nothing
       - { eval_time: 10m, alertname: PaymentsFail }
@@ -46,19 +63,26 @@ tests:
       - { eval_time: 5m, alertname: RequestsAreTurnedAway }
       - { eval_time: 7m30s, alertname: RequestsAreTurnedAway }
       - { eval_time: 9m, alertname: RequestsAreTurnedAway }
-      - { eval_time: 6m, alertname: NewsIsStuck }
-      - { eval_time: 10m, alertname: NewsWasGivenUp }
+      - { eval_time: 6m, alertname: MessagesAreNotSent }
+      - { eval_time: 6m, alertname: NobodyListens }
+      - { eval_time: 6m, alertname: MessagesAreNotHandled }
+      - { eval_time: 10m, alertname: MessagesWereGivenUp }
+      - { eval_time: 10m, alertname: MessagesCannotBeRead }
       - { eval_time: 10m, alertname: ConnectionsRunOut }
-      - { eval_time: 10m, alertname: ApplicationIsSilent }
+      - { eval_time: 10m, alertname: ServiceIsSilent }
 
   - name: Nobody pays at night, and that is no reason to wake anybody
     interval: 15s
     input_series:
-      - series: mizan_outbox_waiting
+      - series: dotnet_process_cpu_time_seconds_total{service_name="gateway"}
+        values: 0+0.01x80
+      - series: mizan_outbox_waiting{service_name="ledger"}
         values: 0x80
-      - series: mizan_outbox_oldest_seconds
+      - series: mizan_outbox_waiting{service_name="notifications"}
         values: 0x80
-      - series: mizan_outbox_given_up
+      - series: mizan_outbox_oldest_seconds{service_name="ledger"}
+        values: 0x80
+      - series: mizan_inbox_oldest_seconds{service_name="notifications"}
         values: 0x80
     alert_rule_test: *nothing
 
@@ -115,72 +139,130 @@ tests:
         exp_alerts:
           - exp_labels: { severity: critical, service_name: ledger }
             exp_annotations:
-              summary: "The ledger turns 10% of all requests away, because it has too much to do"
+              summary: "The service ledger turns 10% of all requests away, because it has too much to do"
               runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#requestsareturnedaway
+
+  - name: The broker is away
+    interval: 15s
+    input_series:
+      - series: mizan_outbox_oldest_seconds{service_name="ledger", service_instance_id="a"}
+        values: 0+15x20
+      - series: mizan_outbox_oldest_seconds{service_name="ledger", service_instance_id="b"}
+        values: 0+15x20
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: MessagesAreNotSent
+        exp_alerts:
+          - exp_labels: { severity: critical, service_name: ledger }
+            exp_annotations:
+              summary: "The service ledger has had something to say for 3m 0s, and the broker has not got it"
+              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagesarenotsent
+
+  - name: A service has lost its connection to the broker
+    interval: 15s
+    input_series:
+      - series: rabbitmq_detailed_queue_consumers{queue="notifications"}
+        values: 1x4 0x20
+      - series: rabbitmq_detailed_queue_consumers{queue="risk"}
+        values: 1x24
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: NobodyListens
+        exp_alerts:
+          - exp_labels: { severity: critical, queue: notifications }
+            exp_annotations:
+              summary: "Nobody takes messages out of the queue notifications"
+              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#nobodylistens
 
   - name: The workers have stopped
     interval: 15s
     input_series:
-      - series: mizan_outbox_oldest_seconds{service_instance_id="a"}
+      - series: mizan_inbox_oldest_seconds{service_name="notifications", service_instance_id="a"}
         values: 0+15x20
-      - series: mizan_outbox_oldest_seconds{service_instance_id="b"}
+      - series: mizan_inbox_oldest_seconds{service_name="notifications", service_instance_id="b"}
         values: 0+15x20
     alert_rule_test:
       - eval_time: 3m
-        alertname: NewsIsStuck
+        alertname: MessagesAreNotHandled
         exp_alerts:
-          - exp_labels: { severity: critical }
+          - exp_labels: { severity: critical, service_name: notifications }
             exp_annotations:
-              summary: "Nobody has touched the oldest event in the outbox for 3m 0s"
-              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#newsisstuck
+              summary: "The service notifications has not touched the oldest message in its inbox for 3m 0s"
+              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagesarenothandled
 
-  - name: An event was set aside
+  - name: Messages were set aside
     interval: 15s
     input_series:
-      - series: mizan_outbox_given_up{service_instance_id="a"}
+      - series: mizan_inbox_given_up{service_name="notifications", service_instance_id="a"}
         values: 0x4 2x10
-      - series: mizan_outbox_given_up{service_instance_id="b"}
+      - series: mizan_inbox_given_up{service_name="notifications", service_instance_id="b"}
         values: 0x4 2x10
+      - series: rabbitmq_detailed_queue_messages{queue="dead-letters"}
+        values: 0x4 3x10
     alert_rule_test:
       - eval_time: 2m
-        alertname: NewsWasGivenUp
+        alertname: MessagesWereGivenUp
+        exp_alerts:
+          - exp_labels: { severity: warning, service_name: notifications }
+            exp_annotations:
+              summary: "Messages to the service notifications that failed too often and wait for a person: 2"
+              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagesweregivenup
+      - eval_time: 2m
+        alertname: MessagesCannotBeRead
         exp_alerts:
           - exp_labels: { severity: warning }
             exp_annotations:
-              summary: "2 events failed too often and wait for a person"
-              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#newswasgivenup
+              summary: "Messages that the broker had to put aside, because no service could take them: 3"
+              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagescannotberead
 
-  - name: One of two instances has used up its connections
+  - name: One of three instances has used up its connections
     interval: 15s
     input_series:
-      - series: db_client_connection_count{service_instance_id="a", db_client_connection_pool_name="ledger", db_client_connection_state="used"}
+      - series: db_client_connection_count{service_name="ledger", service_instance_id="a", db_client_connection_state="used"}
         values: 95x40
-      - series: db_client_connection_max{service_instance_id="a", db_client_connection_pool_name="ledger"}
+      - series: db_client_connection_max{service_name="ledger", service_instance_id="a"}
         values: 100x40
-      - series: db_client_connection_count{service_instance_id="b", db_client_connection_pool_name="ledger", db_client_connection_state="used"}
+      - series: db_client_connection_count{service_name="ledger", service_instance_id="b", db_client_connection_state="used"}
         values: 5x40
-      - series: db_client_connection_max{service_instance_id="b", db_client_connection_pool_name="ledger"}
+      - series: db_client_connection_max{service_name="ledger", service_instance_id="b"}
         values: 100x40
+      - series: db_client_connection_count{service_name="notifications", service_instance_id="c", db_client_connection_state="used"}
+        values: 5x40
+      - series: db_client_connection_max{service_name="notifications", service_instance_id="c"}
+        values: 30x40
     alert_rule_test:
       - eval_time: 5m
         alertname: ConnectionsRunOut
         exp_alerts:
-          - exp_labels: { severity: warning, service_instance_id: a }
+          - exp_labels: { severity: warning, service_name: ledger, service_instance_id: a }
             exp_annotations:
-              summary: "An instance uses 95% of its database connections"
+              summary: "An instance of the service ledger uses 95% of its database connections"
               runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#connectionsrunout
 
-  - name: The application has disappeared
+  - name: One service after the other disappears
     interval: 15s
     input_series:
-      - series: mizan_outbox_waiting
+      - series: mizan_outbox_waiting{service_name="ledger"}
         values: 0x8
+      - series: mizan_outbox_waiting{service_name="notifications"}
+        values: 0x24
+      - series: dotnet_process_cpu_time_seconds_total{service_name="gateway"}
+        values: 0+1x40
     alert_rule_test:
-      - { eval_time: 3m, alertname: ApplicationIsSilent }
+      - { eval_time: 3m, alertname: ServiceIsSilent }
       - eval_time: 5m
-        alertname: ApplicationIsSilent
+        alertname: ServiceIsSilent
         exp_alerts:
-          - exp_labels: { severity: critical }
+          - exp_labels: { severity: critical, service_name: ledger }
             exp_annotations:
-              summary: "No instance of the application reports anything about its database"
-              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#applicationissilent
+              summary: "No instance of the service ledger reports anything"
+              runbook_url: &silent https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#serviceissilent
+      - eval_time: 13m
+        alertname: ServiceIsSilent
+        exp_alerts:
+          - exp_labels: { severity: critical, service_name: ledger }
+            exp_annotations: { summary: "No instance of the service ledger reports anything", runbook_url: *silent }
+          - exp_labels: { severity: critical, service_name: notifications }
+            exp_annotations: { summary: "No instance of the service notifications reports anything", runbook_url: *silent }
+          - exp_labels: { severity: critical, service_name: gateway }
+            exp_annotations: { summary: "No instance of the service gateway reports anything", runbook_url: *silent }

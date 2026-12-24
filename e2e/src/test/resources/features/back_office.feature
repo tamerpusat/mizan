@@ -46,6 +46,8 @@ Feature: Back office
     When the operator freezes the TRY wallet of Ayşe
     Then the operator is told "The wallet is frozen."
     And Ayşe is told "This wallet is frozen. It can neither send nor receive money until our team unlocks it."
+    And Ayşe is notified "Your TRY wallet has been frozen."
     When the operator unfreezes the TRY wallet of Ayşe
     Then the operator is told "The wallet can be used again."
     And Ayşe is no longer told "This wallet is frozen. It can neither send nor receive money until our team unlocks it."
+    And Ayşe is notified "You can use your TRY wallet again."

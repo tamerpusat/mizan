@@ -29,8 +29,16 @@ jobs:
       - name: Check the formatting
         run: dotnet format --verify-no-changes --no-restore
 
+      # Without what is there already, so that the tests have to write all of it. Otherwise something that nobody needs
+      # any more would stay in there forever.
+      - name: Forget what the services have agreed on
+        run: rm contracts/*.json
+
       - name: Run all tests that need no browser
         run: dotnet test --configuration Release --no-build
+
+      - name: Check that the services still need what is written down
+        run: git add --intent-to-add contracts && git diff --exit-code contracts
 
       - name: Test the alerts
         run: docker compose run --rm alert-tests
@@ -67,7 +75,7 @@ jobs:
 
       - name: Show the logs of the application
         if: failure()
-        run: docker compose logs gateway ledger
+        run: docker compose logs gateway ledger notifications broker
 
       - name: Write the report
         if: ${{ !cancelled() }}
@@ -85,7 +93,7 @@ jobs:
           archive: false
 
   load:
-    name: Payments from many customers at once
+    name: Load test and monitoring
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -100,14 +108,18 @@ jobs:
         working-directory: load
         run: for pause in 10 30 60; do ./mvnw --version && exit; sleep $pause; done; ./mvnw --version
 
-      - name: Start the application
-        run: docker compose up --build --detach gateway
+      - name: Start the application and its monitoring
+        run: docker compose --profile monitoring up --build --detach
 
       # Too few to say anything about speed, and enough to see whether the books are right in the end.
       - name: Send payments and check every balance
         working-directory: load
         run: ./mvnw -B -ntp gatling:test -Dpayments=20 -Dseconds=20 -Dcustomers=20
 
+      - name: Check that the dashboard and the alerts look for something that is measured
+        working-directory: e2e
+        run: ./mvnw -B -ntp verify -Pmonitoring
+
       - name: Show the logs of the application
         if: failure()
-        run: docker compose logs gateway ledger
+        run: docker compose logs gateway ledger notifications broker

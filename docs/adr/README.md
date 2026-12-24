@@ -17,3 +17,5 @@ Each record says what was decided, why, what else was possible, and what it cost
 | [0011](0011-telemetry.md) | Measure with OpenTelemetry, and test what is measured |
 | [0012](0012-load-test.md) | Look for the limit with a load test, and turn away what is beyond it |
 | [0013](0013-gateway-and-tokens.md) | One door to the outside, and tokens that every service checks itself |
+| [0014](0014-services-and-messages.md) | Services tell each other what has happened |
+| [0015](0015-contract-tests.md) | Services write down what they need from each other, as tests |

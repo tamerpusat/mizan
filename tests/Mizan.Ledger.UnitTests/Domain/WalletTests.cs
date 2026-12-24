@@ -10,11 +10,13 @@ public sealed class WalletTests
     [Fact]
     public void A_new_wallet_is_active_and_empty()
     {
-        var wallet = Wallet.Open(Actor, Currency.Eur, Now);
+        var customer = User.Register(new EmailAddress("ayse@example.com"), "Ayşe Yılmaz", "hash", UserRole.Customer, Now);
+
+        var wallet = Wallet.Open(customer, Currency.Eur, Now);
 
         wallet.Balance.ShouldBe(Money.Zero(Currency.Eur));
         wallet.IsFrozen.ShouldBeFalse();
-        wallet.OwnerId.ShouldBe(Actor);
+        wallet.Owner.ShouldBe(new WalletOwner(customer.Id, "Ayşe Yılmaz"));
     }
 
     [Fact]
@@ -22,11 +24,13 @@ public sealed class WalletTests
     {
         var wallet = WalletWith(0);
 
-        wallet.Unfreeze().Error.ShouldBe(WalletErrors.NotFrozen);
-        wallet.Freeze().IsSuccess.ShouldBeTrue();
-        wallet.Freeze().Error.ShouldBe(WalletErrors.AlreadyFrozen);
-        wallet.Unfreeze().IsSuccess.ShouldBeTrue();
+        wallet.Unfreeze(Now).Error.ShouldBe(WalletErrors.NotFrozen);
+        wallet.Freeze(Now).IsSuccess.ShouldBeTrue();
+        wallet.Freeze(Now).Error.ShouldBe(WalletErrors.AlreadyFrozen);
+        wallet.Unfreeze(Now).IsSuccess.ShouldBeTrue();
         wallet.IsFrozen.ShouldBeFalse();
+        wallet.DequeueDomainEvents().Select(raised => raised.GetType())
+            .ShouldBe([typeof(WalletFrozen), typeof(WalletUnfrozen)]);
     }
 
     [Fact]

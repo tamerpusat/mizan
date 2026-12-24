@@ -1,8 +1,17 @@
 -- ORDER BY decides the order in which the rows are locked. Because it is the same for everyone, two
 -- transactions can never each hold a lock that the other one is waiting for.
-SELECT id, number, owner_id, currency, balance, daily_transfer_limit, status, opened_at
-FROM accounts
-WHERE id = ANY (@Ids)
-  AND kind = 'Wallet'
-ORDER BY id
-FOR UPDATE;
+SELECT wallet.id,
+       wallet.number,
+       wallet.owner_id,
+       owner.full_name AS owner_name,
+       wallet.currency,
+       wallet.balance,
+       wallet.daily_transfer_limit,
+       wallet.status,
+       wallet.opened_at
+FROM accounts AS wallet
+JOIN users AS owner ON owner.id = wallet.owner_id
+WHERE wallet.id = ANY (@Ids)
+  AND wallet.kind = 'Wallet'
+ORDER BY wallet.id
+FOR UPDATE OF wallet;

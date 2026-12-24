@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -38,6 +39,9 @@ public final class Browser implements AutoCloseable {
 
     private final URI site;
     private final BrowsingContext window;
+
+    /** What cannot be reached, and how to reach it again. */
+    private final Map<String, Runnable> outages = new ConcurrentHashMap<>();
 
     @Getter
     private final RemoteWebDriver driver;
@@ -150,6 +154,24 @@ public final class Browser implements AutoCloseable {
         });
         network.addIntercept(new AddInterceptParameters(InterceptPhase.BEFORE_REQUEST_SENT)
                 .urlPattern(new UrlPattern().pathname(path)));
+    }
+
+    /** From now on, every request to this path fails as if the service behind it had died. The others go on. */
+    public void cutOff(String path) {
+        var network = new Network(driver);
+        network.onBeforeRequestSent(request -> {
+            if (request.isBlocked()) {
+                var answer = new ProvideResponseParameters(request.getRequest().getRequestId());
+                network.provideResponse(answer.statusCode(502));
+            }
+        });
+        var intercept = network.addIntercept(new AddInterceptParameters(InterceptPhase.BEFORE_REQUEST_SENT)
+                .urlPattern(new UrlPattern().pathname(path)));
+        outages.put(path, () -> network.removeIntercept(intercept));
+    }
+
+    public void reconnect(String path) {
+        outages.remove(path).run();
     }
 
     /** What is on the screen at this moment. */

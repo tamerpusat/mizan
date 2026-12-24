@@ -6,11 +6,12 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Gateway/Mizan.Gateway/Mizan.Gateway.csproj" />
     <ProjectReference Include="../../src/Ledger/Mizan.Ledger.Api/Mizan.Ledger.Api.csproj" />
+    <ProjectReference Include="../../src/Notifications/Mizan.Notifications/Mizan.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="../../src/Gateway/Mizan.Gateway/wwwroot/i18n/*.json" LinkBase="wwwroot/i18n" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../src/Gateway/Mizan.Gateway/wwwroot/js/**/*.js" LinkBase="wwwroot/js" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../docs/runbook.md;../../ops/prometheus/alerts.yaml" LinkBase="ops" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/runbook.md;../../ops/prometheus/alerts.yaml;../../ops/rabbitmq/definitions.json" LinkBase="ops" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

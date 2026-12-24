@@ -15,17 +15,22 @@ logs to the address in `OTEL_EXPORTER_OTLP_ENDPOINT`, and without that address i
 - **One pipeline behavior measures every use case.** A new one is on the dashboard without a line of code. It
   also tells a refusal from a failure. "The balance is too low" is a good answer, and nobody should be woken up
   for it.
-- **A trace does not end at the outbox.** The id of the trace is stored together with the event. So the trace of
-  a payment also shows how its recipient was told, a moment later and in another transaction.
+- **A trace does not end where a service does.** The id of the trace travels with every message, through the outbox, the
+  broker and the inbox. So the trace of a payment also shows how its recipient was told, a moment later and by
+  another service.
 - **Every statement appears under the name of its `.sql` file**, even when several of them travel together.
   "`Wallets.GetForUpdate` took 400 ms" can be understood at a glance.
+- **Every payment leaves a trace, and one in ten of the requests that only read something.** There are many more of
+  those, and one is like the other. For the same reason, they are not written into the log when they succeed. The
+  measurements count all of them.
 - **Alerts are about what customers notice**: payments fail, payments are slow, the news does not arrive. The
   charts further down on the dashboard help to find out why. Every alert leads to a chapter of the
   [runbook](../runbook.md).
 - **The dashboard and the alerts are tested.** They are files that no compiler reads. When a measurement is
-  renamed, a chart stays empty and an alert stays silent, which looks exactly like good news. So one test compares
-  every name in them with what the application really reports. Others replay accidents and check that the right
-  alert goes off, and only that one.
+  renamed, a chart stays empty and an alert stays silent, which looks exactly like good news. So the
+  [end-to-end tests](../../e2e/src/test/resources/features/monitoring.feature) make a few payments, and then ask the
+  running Prometheus for everything that a chart or an alert looks for. Other tests replay accidents and check that the
+  right alert goes off, and only that one.
 
 ## Alternatives
 
@@ -41,3 +46,6 @@ logs to the address in `OTEL_EXPORTER_OTLP_ENDPOINT`, and without that address i
 Every statement of every payment becomes a span. That is what one wants to see on a computer for development, but
 with many payments it is a lot of data. `OTEL_TRACES_SAMPLER=parentbased_traceidratio` keeps only some of the
 traces. The measurements are complete in any case.
+
+When a request that only reads something is slow or fails, there is probably no trace of it. A failure is still in the
+log, with everything that is known about it.

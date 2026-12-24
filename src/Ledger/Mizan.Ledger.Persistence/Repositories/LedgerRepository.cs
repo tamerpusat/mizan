@@ -1,10 +1,10 @@
 using Mizan.Database;
+using Mizan.Ledger.Application.Messages;
 using Mizan.Ledger.Domain.Transactions;
-using Mizan.Ledger.Persistence.Outbox;
 
 namespace Mizan.Ledger.Persistence.Repositories;
 
-internal sealed class LedgerRepository(DbSession session, OutboxWriter outbox) : ILedgerRepository
+internal sealed class LedgerRepository(DbSession session, EventPublisher events) : ILedgerRepository
 {
     public Task AddAsync(LedgerTransaction transaction, CancellationToken cancellationToken)
     {
@@ -34,7 +34,7 @@ internal sealed class LedgerRepository(DbSession session, OutboxWriter outbox) :
                 BalancesAfter = transaction.Entries.Select(entry => entry.BalanceAfter?.Amount).ToArray(),
             });
 
-        outbox.WriteEvents(transaction);
+        events.Publish(transaction);
         return Task.CompletedTask;
     }
 

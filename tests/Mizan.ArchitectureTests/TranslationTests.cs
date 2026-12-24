@@ -3,8 +3,8 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentValidation;
 using Mizan.Gateway;
-using Mizan.Ledger.Application.Notifications;
 using Mizan.Ledger.Domain.Transactions;
+using Mizan.Notifications.Domain;
 
 namespace Mizan.ArchitectureTests;
 

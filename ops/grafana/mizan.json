@@ -226,8 +226,8 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Oldest news waiting",
-      "description": "How long an event has been waiting that no worker has tried to handle yet.",
+      "title": "Oldest message",
+      "description": "How long a message between two services has been waiting without anybody having tried to send or to handle it.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -283,7 +283,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(mizan_outbox_oldest_seconds)",
+          "expr": "max({__name__=~\"mizan_(outbox|inbox)_oldest_seconds\"})",
           "legendFormat": "",
           "interval": "5s"
         }
@@ -292,8 +292,8 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "News given up",
-      "description": "Events that failed too often. They stay in the outbox until somebody looks at them.",
+      "title": "Messages set aside",
+      "description": "Messages that failed too often, or that could not be read. They stay where they are until somebody looks at them.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -349,7 +349,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(mizan_outbox_given_up)",
+          "expr": "sum(max by (service_name) (mizan_inbox_given_up) or max by (queue) (rabbitmq_detailed_queue_messages{queue=\"dead-letters\"}))",
           "legendFormat": "",
           "interval": "5s"
         }
@@ -359,7 +359,7 @@
       "id": 6,
       "type": "stat",
       "title": "Connections in use",
-      "description": "Share of the connection pool that is in use.",
+      "description": "Share of the database connections that are in use, in the service where it is highest.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -415,7 +415,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(db_client_connection_count{db_client_connection_pool_name=\"ledger\", db_client_connection_state=\"used\"}) / sum(db_client_connection_max{db_client_connection_pool_name=\"ledger\"})",
+          "expr": "max(sum by (service_name) (db_client_connection_count{db_client_connection_state=\"used\"}) / sum by (service_name) (db_client_connection_max))",
           "legendFormat": "",
           "interval": "5s"
         }
@@ -916,7 +916,7 @@
       "id": 12,
       "type": "timeseries",
       "title": "From a payment to the news about it",
-      "description": "The time until everybody concerned has been told.",
+      "description": "The time until everybody concerned has been told: out of the ledger, through the broker, into the notifications.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -991,7 +991,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(mizan_outbox_delay_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(mizan_inbox_delay_seconds_bucket{service_name=\"notifications\"}[$__rate_interval])))",
           "legendFormat": "half of them",
           "interval": "5s"
         },
@@ -1001,7 +1001,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(mizan_outbox_delay_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(mizan_inbox_delay_seconds_bucket{service_name=\"notifications\"}[$__rate_interval])))",
           "legendFormat": "95%",
           "interval": "5s"
         }
@@ -1010,8 +1010,8 @@
     {
       "id": 13,
       "type": "timeseries",
-      "title": "News that is still waiting",
-      "description": "Events in the outbox. A line that keeps rising means that the workers cannot keep up.",
+      "title": "Messages that are waiting",
+      "description": "On their way from one service to another. A line that keeps rising means that whoever is next cannot keep up.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1020,76 +1020,6 @@
         "x": 12,
         "y": 22,
         "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "custom": {
-            "drawStyle": "line",
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "waiting"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": false
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max(mizan_outbox_waiting)",
-          "legendFormat": "waiting",
-          "interval": "5s"
-        }
-      ]
-    },
-    {
-      "id": 14,
-      "type": "timeseries",
-      "title": "Database connections",
-      "description": "The line at the top is the size of the pool. Whoever comes when all are busy has to wait.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 30,
-        "w": 8,
         "h": 8
       },
       "fieldConfig": {
@@ -1109,7 +1039,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "used"
+              "options": "in an outbox"
             },
             "properties": [
               {
@@ -1124,7 +1054,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "idle"
+              "options": "at the broker"
             },
             "properties": [
               {
@@ -1139,14 +1069,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "pool"
+              "options": "in an inbox"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#9c9c9c"
+                  "fixedColor": "#d28e05"
                 }
               }
             ]
@@ -1171,8 +1101,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (db_client_connection_state) (db_client_connection_count{db_client_connection_pool_name=\"ledger\"})",
-          "legendFormat": "{{db_client_connection_state}}",
+          "expr": "sum(max by (service_name) (mizan_outbox_waiting))",
+          "legendFormat": "in an outbox",
           "interval": "5s"
         },
         {
@@ -1181,8 +1111,103 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(db_client_connection_max{db_client_connection_pool_name=\"ledger\"})",
-          "legendFormat": "pool",
+          "expr": "sum(max by (queue) (rabbitmq_detailed_queue_messages{queue!=\"dead-letters\"}))",
+          "legendFormat": "at the broker",
+          "interval": "5s"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max by (service_name) (mizan_inbox_waiting))",
+          "legendFormat": "in an inbox",
+          "interval": "5s"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Database connections",
+      "description": "Share of them that is in use. Whoever comes when all are busy has to wait.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ledger"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "notifications"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (service_name) (db_client_connection_count{db_client_connection_state=\"used\"}) / sum by (service_name) (db_client_connection_max)",
+          "legendFormat": "{{service_name}}",
           "interval": "5s"
         }
       ]
@@ -1191,7 +1216,7 @@
       "id": 15,
       "type": "timeseries",
       "title": "Time per statement",
-      "description": "How long the database takes to answer.",
+      "description": "95% of all statements take the database less than this.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1219,14 +1244,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "half of them"
+              "options": "ledger"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#1b64be"
+                  "fixedColor": "#338ced"
                 }
               }
             ]
@@ -1234,14 +1259,14 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "95%"
+              "options": "notifications"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "#519ced"
+                  "fixedColor": "#d28e05"
                 }
               }
             ]
@@ -1266,18 +1291,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(db_client_operation_duration_seconds_bucket[$__rate_interval])))",
-          "legendFormat": "half of them",
-          "interval": "5s"
-        },
-        {
-          "refId": "B",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(db_client_operation_duration_seconds_bucket[$__rate_interval])))",
-          "legendFormat": "95%",
+          "expr": "histogram_quantile(0.95, sum by (le, service_name) (rate(db_client_operation_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{service_name}}",
           "interval": "5s"
         }
       ]
@@ -1286,7 +1301,7 @@
       "id": 16,
       "type": "timeseries",
       "title": "Processor",
-      "description": "Cores that every application keeps busy.",
+      "description": "Cores that every service keeps busy.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1305,13 +1320,9 @@
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 2,
-            "fillOpacity": 10,
+            "fillOpacity": 0,
             "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            }
+            "spanNulls": false
           }
         },
         "overrides": [
@@ -1341,6 +1352,21 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "notifications"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
                 }
               }
             ]

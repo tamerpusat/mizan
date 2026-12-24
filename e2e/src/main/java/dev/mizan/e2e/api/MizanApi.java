@@ -16,6 +16,7 @@ import io.restassured.specification.RequestSpecification;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.UUID;
+import lombok.Getter;
 
 /**
  * Prepares what a scenario starts from, through the same API that the site uses. That is much faster than
@@ -23,6 +24,10 @@ import java.util.UUID;
  */
 public final class MizanApi {
     private final RequestSpecification anonymous;
+
+    /** The number under which the monitoring knows what the latest request has caused. */
+    @Getter
+    private String latestTrace;
 
     public MizanApi(Settings settings) {
         anonymous = new RequestSpecBuilder()
@@ -63,6 +68,13 @@ public final class MizanApi {
         post(sender, "/transfers", transfer, 201);
     }
 
+    /** Tries it with more money than there is. */
+    public void transferInVain(Account sender, Wallet from, Wallet to, Money money) {
+        var transfer =
+                Map.of("sourceWalletId", from.id(), "destinationWalletNumber", to.number(), "amount", money.amount());
+        post(sender, "/transfers", transfer, 422);
+    }
+
     public void freeze(Account operator, Wallet wallet) {
         post(operator, "/operations/wallets/" + wallet.number() + "/freeze", Map.of(), 204);
     }
@@ -95,11 +107,13 @@ public final class MizanApi {
     }
 
     private ValidatableResponse post(Account account, String path, Object body, int expectedStatus) {
+        latestTrace = UUID.randomUUID().toString().replace("-", "");
         return given(anonymous)
                 .filter(new AllureRestAssured())
                 .auth()
                 .oauth2(account.accessToken())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
+                .header("traceparent", "00-%s-%s-01".formatted(latestTrace, latestTrace.substring(16)))
                 .body(body)
                 .post("/api/v1" + path)
                 .then()

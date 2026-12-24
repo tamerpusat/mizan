@@ -1,0 +1,327 @@
+{
+  "consumer": {
+    "name": "notifications"
+  },
+  "interactions": [
+    {
+      "contents": {
+        "content": {
+          "amount": 250.75,
+          "currency": "TRY",
+          "to": {
+            "ownerId": "a5e00000-0000-4000-8000-000000000001"
+          }
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a deposit",
+      "matchingRules": {
+        "body": {
+          "$.amount": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.to.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.money-deposited.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "amount": 30,
+          "currency": "TRY",
+          "from": {
+            "ownerId": "a5e00000-0000-4000-8000-000000000001"
+          },
+          "to": null
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a deposit that is reversed",
+      "matchingRules": {
+        "body": {
+          "$.amount": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.from.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.to": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "null"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.transaction-reversed.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "amount": 120,
+          "currency": "TRY",
+          "from": {
+            "ownerName": "Ayşe Yılmaz"
+          },
+          "to": {
+            "ownerId": "ba415000-0000-4000-8000-000000000002"
+          }
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a transfer",
+      "matchingRules": {
+        "body": {
+          "$.amount": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.from.ownerName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.to.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.money-transferred.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "amount": 60,
+          "currency": "TRY",
+          "from": {
+            "ownerId": "ba415000-0000-4000-8000-000000000002"
+          },
+          "to": {
+            "ownerId": "a5e00000-0000-4000-8000-000000000001"
+          }
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a transfer that is reversed",
+      "matchingRules": {
+        "body": {
+          "$.amount": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.from.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.to.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.transaction-reversed.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "currency": "TRY",
+          "wallet": {
+            "ownerId": "a5e00000-0000-4000-8000-000000000001"
+          }
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a wallet that is frozen",
+      "matchingRules": {
+        "body": {
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.wallet.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.wallet-frozen.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "currency": "TRY",
+          "wallet": {
+            "ownerId": "a5e00000-0000-4000-8000-000000000001"
+          }
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a wallet that is unfrozen",
+      "matchingRules": {
+        "body": {
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.wallet.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.wallet-unfrozen.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pactRust": {
+      "ffi": "0.5.13",
+      "models": "1.3.18"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "ledger"
+  }
+}

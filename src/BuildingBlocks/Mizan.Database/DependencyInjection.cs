@@ -38,9 +38,14 @@ public static class DependencyInjection
     {
         var builder = new NpgsqlDataSourceBuilder(connectionString) { Name = name };
 
-        // There are only a few different statements. PostgreSQL plans them once per connection, and not every
-        // time: planning a statement with several joins takes far longer than running it.
+        // There are only a few different statements, and each of them looks up a few rows with an index. So it is enough
+        // if every connection plans them once. When a statement has several joins, planning it takes longer than running
+        // it. By itself, PostgreSQL would still do so every time, in the hope of a better plan for the very values.
         builder.ConnectionStringBuilder.MaxAutoPrepare = 100;
+        builder.ConnectionStringBuilder.Options += " -c plan_cache_mode=force_generic_plan";
+
+        // Nobody changes the settings of a connection, so there is nothing to undo before somebody else gets it.
+        builder.ConnectionStringBuilder.NoResetOnClose = true;
 
         // The workers ask for new messages all the time. Without the filters, every time would be a trace of its own.
         builder.ConfigureTracing(tracing => tracing

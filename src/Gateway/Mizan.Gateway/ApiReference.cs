@@ -10,5 +10,6 @@ internal static class ApiReference
     public static void MapApiReference(this IEndpointRouteBuilder app) =>
         app.MapScalarApiReference(Path, options => options
             .WithTitle("Mizan")
-            .AddDocument("ledger", "Ledger", "/openapi/ledger.json"));
+            .AddDocument("ledger", "Ledger", "/openapi/ledger.json")
+            .AddDocument("notifications", "Notifications", "/openapi/notifications.json"));
 }

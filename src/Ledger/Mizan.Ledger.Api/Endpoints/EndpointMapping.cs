@@ -10,7 +10,6 @@ internal static class EndpointMapping
         api.MapAuthEndpoints();
         api.MapWalletEndpoints();
         api.MapTransferEndpoints();
-        api.MapNotificationEndpoints();
         api.MapOperationsEndpoints();
     }
 }

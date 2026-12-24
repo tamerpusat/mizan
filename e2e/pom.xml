@@ -16,6 +16,9 @@
     <!-- Scenarios that run at the same time. Each of them opens one browser for every person in it. -->
     <threads>4</threads>
 
+    <!-- These scenarios need more than the application. The profile "monitoring" runs them, and only them. -->
+    <excludedGroups>monitoring</excludedGroups>
+
     <!-- Where the tests run. Empty values fall back to e2e.properties. -->
     <app.url/>
     <api.url/>
@@ -297,6 +300,15 @@
         <grid.url>http://localhost:4444</grid.url>
         <app.url>http://gateway:8080</app.url>
         <api.url>http://localhost:8080</api.url>
+      </properties>
+    </profile>
+
+    <!-- Looks at Grafana, which compose.yaml starts with the profile of the same name. No browser is needed. -->
+    <profile>
+      <id>monitoring</id>
+      <properties>
+        <groups>monitoring</groups>
+        <excludedGroups/>
       </properties>
     </profile>
   </profiles>

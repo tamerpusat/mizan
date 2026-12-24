@@ -1,10 +1,19 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="PactNet" />
+    <PackageReference Include="RabbitMQ.Client" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="xunit.v3.extensibility.core" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/BuildingBlocks/Mizan.Database/Mizan.Database.csproj" />
+    <ProjectReference Include="../../src/BuildingBlocks/Mizan.Hosting/Mizan.Hosting.csproj" />
+    <ProjectReference Include="../../src/BuildingBlocks/Mizan.Messaging/Mizan.Messaging.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="../../contracts/*" LinkBase="contracts" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../ops/rabbitmq/*" LinkBase="ops/rabbitmq" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

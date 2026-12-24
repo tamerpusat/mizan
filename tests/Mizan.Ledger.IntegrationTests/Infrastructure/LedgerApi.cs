@@ -8,17 +8,27 @@ using Mizan.Ledger.Application.Wallets;
 namespace Mizan.Ledger.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// The complete service, configured as in production, on its own database. The tests of a class share it;
-/// each one creates its own customers, so they do not get in each other's way.
+/// The complete service, configured as in production, with a database and a broker of its own. The tests of a class
+/// share it; each one creates its own customers, so they do not get in each other's way.
 /// </summary>
-public class LedgerApi(PostgresServer server) : WebApplicationFactory<Program>, IAsyncLifetime
+public class LedgerApi(PostgresServer server, BrokerServer brokerServer) : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private const string OperatorEmail = "operator@mizan.test";
     private const string Password = "a password for tests";
 
+    private TestBroker _broker = null!;
+
     public string ConnectionString { get; private set; } = string.Empty;
 
-    public async ValueTask InitializeAsync() => ConnectionString = await server.CreateEmptyDatabaseAsync();
+    /// <summary>What the other services hear from this one.</summary>
+    public Listener Listener { get; private set; } = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        ConnectionString = await server.CreateEmptyDatabaseAsync();
+        _broker = await brokerServer.CreateBrokerAsync();
+        Listener = new Listener(_broker, "notifications");
+    }
 
     /// <summary>Registers a customer with a TRY wallet that holds the given balance.</summary>
     public async Task<Customer> NewCustomerAsync(decimal balance = 0, string name = "Test Customer")
@@ -54,6 +64,7 @@ public class LedgerApi(PostgresServer server) : WebApplicationFactory<Program>, 
     {
         builder.UseEnvironment("Production");
         builder.UseSetting("ConnectionStrings:Database", ConnectionString);
+        builder.UseSetting("ConnectionStrings:Broker", _broker.ConnectionStringFor("ledger"));
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Tokens:SigningKey", TestKey.New());
         builder.UseSetting("Operator:Email", OperatorEmail);

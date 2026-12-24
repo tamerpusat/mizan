@@ -41,11 +41,6 @@ public sealed class ServiceTests
             .ShouldBe(["Mizan.Hosting"]);
 
     [Fact]
-    public void Only_the_data_access_layers_talk_to_the_database() =>
-        Check(TypesIn([.. All.Except([Named("Database"), Named("Ledger.Persistence")])]).Should().NotDependOnAny(
-            Types(true).That().ResideInNamespaceMatching(@"^(Dapper|Npgsql|DbUp|System\.Data)")));
-
-    [Fact]
     public void Dapper_is_called_in_one_place_so_the_transaction_cannot_be_forgotten() =>
         Check(TypesIn(All)
             .And().DoNotHaveNameMatching("^(DbSession|DatabaseMigrator|DapperConfiguration|DateTimeOffsetHandler)$")

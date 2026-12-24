@@ -1,32 +1,55 @@
+using System.Text.RegularExpressions;
+using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using static Mizan.ArchitectureTests.Assemblies;
-using Assembly = System.Reflection.Assembly;
 
 namespace Mizan.ArchitectureTests;
 
-/// <summary>The rules that make the layers of the ledger more than folder names. Breaking one breaks the build.</summary>
+/// <summary>
+/// The rules that make layers more than folder names. Breaking one breaks the build. They are the same for every
+/// service, whether its layers are projects, as in the ledger, or folders of a single one.
+/// </summary>
 public sealed class LayerTests
 {
-    private static readonly Assembly Domain = Named("Ledger.Domain");
-    private static readonly Assembly Application = Named("Ledger.Application");
-    private static readonly Assembly Persistence = Named("Ledger.Persistence");
-    private static readonly Assembly Infrastructure = Named("Ledger.Infrastructure");
-    private static readonly Assembly Api = Named("Ledger.Api");
+    /// <summary>What comes with .NET, except for the ways to a database.</summary>
+    private const string DotNet = @"System(?!\.Data)|Microsoft\.CodeAnalysis|Microsoft\.Extensions\.DependencyInjection";
+
+    public static TheoryData<string> Services => ["Ledger", "Notifications"];
+
+    [Theory]
+    [MemberData(nameof(Services))]
+    public void Domain_knows_nothing_but_the_shared_kernel(string service) =>
+        ShouldOnlyUse(service, "Domain", $@"{DotNet}|Mizan\.SharedKernel|Mizan\.{service}\.Domain");
+
+    [Theory]
+    [MemberData(nameof(Services))]
+    public void Application_does_not_know_how_data_is_stored_sent_or_served(string service) =>
+        ShouldOnlyUse(
+            service,
+            "Application",
+            $@"{DotNet}|MediatR|FluentValidation|Mizan\.(SharedKernel|UseCases)|Mizan\.{service}\.(Domain|Application)");
+
+    [Theory]
+    [MemberData(nameof(Services))]
+    public void Persistence_does_not_know_who_uses_it(string service) =>
+        ShouldNotUse(service, "Persistence", $@"Mizan\.{service}\.(Infrastructure|Api)");
 
     [Fact]
-    public void Domain_depends_on_nothing_but_the_shared_kernel() =>
-        ReferencesOf(Domain).ShouldBe(["Mizan.SharedKernel"]);
+    public void Infrastructure_does_not_reach_around_the_application() =>
+        ShouldNotUse("Ledger", "Infrastructure", @"Mizan\.Ledger\.(Persistence|Api)");
 
-    [Fact]
-    public void Application_does_not_know_how_data_is_stored_or_served() =>
-        Check(TypesIn(Application).Should().NotDependOnAny(
-            Types(true).That().ResideInAssembly(Persistence, Infrastructure, Api, Named("Database"), Named("Hosting"))
-                .Or().ResideInNamespaceMatching(@"^(Dapper|Npgsql|DbUp|System\.Data|Microsoft\.AspNetCore)")));
+    [Theory]
+    [MemberData(nameof(Services))]
+    public void Only_persistence_talks_to_the_database(string service) =>
+        ShouldNotUse(service, "(?!Persistence)", @"Dapper|Npgsql|DbUp|System\.Data");
 
-    [Fact]
-    public void Persistence_and_infrastructure_do_not_know_each_other()
-    {
-        Check(TypesIn(Persistence).Should().NotDependOnAny(Types(true).That().ResideInAssembly(Infrastructure, Api)));
-        Check(TypesIn(Infrastructure).Should().NotDependOnAny(Types(true).That().ResideInAssembly(Persistence, Api)));
-    }
+    private static void ShouldOnlyUse(string service, string layer, string allowed) =>
+        ShouldNotUse(service, layer, $"(?!{allowed})");
+
+    private static void ShouldNotUse(string service, string layer, string forbidden) =>
+        DependenciesOf(Types().That().ResideInNamespaceMatching($@"^Mizan\.{service}\.{layer}"))
+            .Where(dependency => Regex.IsMatch(dependency.Target.FullName, $"^({forbidden})"))
+            .Select(dependency => $"{dependency.Origin.FullName} uses {dependency.Target.FullName}")
+            .Distinct()
+            .ShouldBeEmpty();
 }

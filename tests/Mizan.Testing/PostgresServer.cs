@@ -24,7 +24,8 @@ public sealed class PostgresServer : IAsyncLifetime
             return;
         }
 
-        _container = new PostgreSqlBuilder("postgres:17-alpine")
+        _container = new PostgreSqlBuilder("postgres:17")
+            .WithEnvironment("POSTGRES_INITDB_ARGS", "--locale-provider=builtin --locale=C.UTF-8")
             .WithCommand("-c", "max_connections=300")
             .Build();
         await _container.StartAsync();

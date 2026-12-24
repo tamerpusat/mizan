@@ -23,17 +23,21 @@ internal sealed class UserRepository(DbSession session) : IUserRepository
         return inserted == 1;
     }
 
+    public async Task<User> GetAsync(Guid id, CancellationToken cancellationToken) =>
+        (await session.QuerySingleAsync<UserRow>(Sql.Users.Get, new { Id = id }, cancellationToken)).ToUser();
+
     public async Task<User?> FindByEmailAsync(EmailAddress email, CancellationToken cancellationToken)
     {
         var row = await session.QuerySingleOrDefaultAsync<UserRow>(
             Sql.Users.FindByEmail, new { Email = email.Value }, cancellationToken);
 
-        return row is null
-            ? null
-            : User.Restore(
-                row.Id, new EmailAddress(row.Email), row.FullName, row.PasswordHash, row.Role, row.RegisteredAt);
+        return row?.ToUser();
     }
 
     private sealed record UserRow(
-        Guid Id, string Email, string FullName, string PasswordHash, UserRole Role, DateTimeOffset RegisteredAt);
+        Guid Id, string Email, string FullName, string PasswordHash, UserRole Role, DateTimeOffset RegisteredAt)
+    {
+        public User ToUser() =>
+            User.Restore(Id, new EmailAddress(Email), FullName, PasswordHash, Role, RegisteredAt);
+    }
 }

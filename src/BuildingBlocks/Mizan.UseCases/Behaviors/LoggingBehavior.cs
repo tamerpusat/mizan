@@ -14,6 +14,10 @@ internal sealed partial class LoggingBehavior<TRequest, TResponse>(
     where TRequest : notnull
     where TResponse : Result
 {
+    // Most requests only look something up, and the measurements already tell how many there are and how long they take.
+    private static readonly LogLevel LevelOfSuccess =
+        typeof(TRequest).IsAssignableTo(typeof(ITransactionalRequest)) ? LogLevel.Information : LogLevel.Debug;
+
     public async Task<TResponse> Handle(
         TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
@@ -24,7 +28,7 @@ internal sealed partial class LoggingBehavior<TRequest, TResponse>(
         var elapsed = clock.GetElapsedTime(startedAt).TotalMilliseconds;
         if (response.IsSuccess)
         {
-            LogSucceeded(typeof(TRequest).Name, elapsed);
+            LogSucceeded(LevelOfSuccess, typeof(TRequest).Name, elapsed);
         }
         else
         {
@@ -34,8 +38,8 @@ internal sealed partial class LoggingBehavior<TRequest, TResponse>(
         return response;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Request} succeeded in {ElapsedMs:0.0} ms")]
-    private partial void LogSucceeded(string request, double elapsedMs);
+    [LoggerMessage(Message = "{Request} succeeded in {ElapsedMs:0.0} ms")]
+    private partial void LogSucceeded(LogLevel level, string request, double elapsedMs);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "{Request} refused with {ErrorCode} in {ElapsedMs:0.0} ms")]
     private partial void LogRefused(string request, string errorCode, double elapsedMs);

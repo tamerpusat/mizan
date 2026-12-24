@@ -38,46 +38,77 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "The {{ $labels.service_name }} turns {{ $value | humanizePercentage }} of all requests away, because it has too much to do"
+          summary: "The service {{ $labels.service_name }} turns {{ $value | humanizePercentage }} of all requests away, because it has too much to do"
           runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#requestsareturnedaway
 
-      - alert: NewsIsStuck
-        expr: max(mizan_outbox_oldest_seconds) > 60
+      # A message waits in up to three places: in the outbox of the sender, at the broker, and in the inbox of the
+      # receiver. Each of these alerts is about one of them.
+      - alert: MessagesAreNotSent
+        expr: max by (service_name) (mizan_outbox_oldest_seconds) > 60
         for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "Nobody has touched the oldest event in the outbox for {{ $value | humanizeDuration }}"
-          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#newsisstuck
+          summary: "The service {{ $labels.service_name }} has had something to say for {{ $value | humanizeDuration }}, and the broker has not got it"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagesarenotsent
 
-      - alert: NewsWasGivenUp
-        expr: max(mizan_outbox_given_up) > 0
+      - alert: NobodyListens
+        expr: max by (queue) (rabbitmq_detailed_queue_consumers{queue!="dead-letters"}) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Nobody takes messages out of the queue {{ $labels.queue }}"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#nobodylistens
+
+      - alert: MessagesAreNotHandled
+        expr: max by (service_name) (mizan_inbox_oldest_seconds) > 60
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The service {{ $labels.service_name }} has not touched the oldest message in its inbox for {{ $value | humanizeDuration }}"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagesarenothandled
+
+      - alert: MessagesWereGivenUp
+        expr: max by (service_name) (mizan_inbox_given_up) > 0
         labels:
           severity: warning
         annotations:
-          summary: "{{ $value }} events failed too often and wait for a person"
-          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#newswasgivenup
+          summary: "Messages to the service {{ $labels.service_name }} that failed too often and wait for a person: {{ $value }}"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagesweregivenup
+
+      - alert: MessagesCannotBeRead
+        expr: max(rabbitmq_detailed_queue_messages{queue="dead-letters"}) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Messages that the broker had to put aside, because no service could take them: {{ $value }}"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagescannotberead
 
       - alert: ConnectionsRunOut
         expr: |
-          max by (service_instance_id) (db_client_connection_count{db_client_connection_pool_name="ledger", db_client_connection_state="used"})
-            / max by (service_instance_id) (db_client_connection_max{db_client_connection_pool_name="ledger"})
+          max by (service_name, service_instance_id) (db_client_connection_count{db_client_connection_state="used"})
+            / max by (service_name, service_instance_id) (db_client_connection_max)
             > 0.9
         for: 2m
         labels:
           severity: warning
         annotations:
-          summary: "An instance uses {{ $value | humanizePercentage }} of its database connections"
+          summary: "An instance of the service {{ $labels.service_name }} uses {{ $value | humanizePercentage }} of its database connections"
           runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#connectionsrunout
 
-      # The outbox is counted every ten seconds. If no instance reports it, none of them is running, or none
-      # of them can reach the database.
-      - alert: ApplicationIsSilent
+      # Every service with a database counts every ten seconds what is waiting there. If no instance reports it, none of
+      # them is running, or none of them can reach the database. The gateway has none, so it is enough if it lives.
+      - alert: ServiceIsSilent
         # Not just absent(), which would still see the last report for minutes.
-        expr: absent_over_time(mizan_outbox_waiting[1m])
+        expr: |
+          absent_over_time(dotnet_process_cpu_time_seconds_total{service_name="gateway"}[1m])
+            or absent_over_time(mizan_outbox_waiting{service_name="ledger"}[1m])
+            or absent_over_time(mizan_outbox_waiting{service_name="notifications"}[1m])
         for: 1m
         labels:
           severity: critical
         annotations:
-          summary: "No instance of the application reports anything about its database"
-          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#applicationissilent
+          summary: "No instance of the service {{ $labels.service_name }} reports anything"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#serviceissilent

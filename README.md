@@ -11,8 +11,8 @@ missing.
 
 ![A wallet with its balance, its statement and a payment that is about to be sent](docs/images/wallet-en.png)
 
-It is built with .NET 10, PostgreSQL, Dapper, MediatR and FluentValidation. The end-to-end tests are written in
-Java, with Selenium, Cucumber, TestNG and Allure.
+It is built with .NET 10, PostgreSQL, RabbitMQ, Dapper, MediatR and FluentValidation. The end-to-end tests are
+written in Java, with Selenium, Cucumber, TestNG and Allure.
 
 ## Try it
 
@@ -37,7 +37,9 @@ can send money from one to the other. The interface starts in Turkish. The switc
 | The connection breaks and the customer pays again | The idempotency key is saved together with the payment, so the second attempt only gets the answer of the first | [`ConcurrencyTests`](tests/Mizan.Ledger.IntegrationTests/Api/ConcurrencyTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
 | A bug books only half of a payment | PostgreSQL adds up the entries at every commit, and refuses if the sum is not zero | [`LedgerRulesTests`](tests/Mizan.Ledger.IntegrationTests/Database/LedgerRulesTests.cs) |
 | Somebody rewrites history with SQL | Triggers refuse to change or delete anything in the ledger | [`LedgerRulesTests`](tests/Mizan.Ledger.IntegrationTests/Database/LedgerRulesTests.cs) |
-| The application crashes before the recipient is told | The news is saved together with the payment. A worker delivers it, and tries again if that fails | [`OutboxTests`](tests/Mizan.Ledger.IntegrationTests/Outbox/OutboxTests.cs) |
+| The application crashes before the recipient is told | The news is saved together with the payment, and passed on until it has arrived. Whoever gets it twice notices | [`OutboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/OutboxTests.cs), [`InboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/InboxTests.cs) |
+| A service, its database or the message broker is away | Payments go on, and whatever the others have missed waits for them | [`DeliveryTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/DeliveryTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
+| One service changes a message, and another one can no longer read it | Every service writes down what it needs, and the others compare that with what they really send | [`ContractTests`](tests/Mizan.Ledger.IntegrationTests/Api/ContractTests.cs), [`contracts`](contracts) |
 | Everybody pays at the same moment, and nobody gets an answer | An instance takes on only what it can finish soon, and asks the others at once to come back in a second | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [the load test](load/README.md) |
 
 And if something does go wrong one day, it will not go unnoticed. The back office adds up the whole ledger and
@@ -47,18 +49,23 @@ compares it with every balance:
 
 ## How it is built
 
-Whoever comes from outside only gets to the gateway. It serves the web interface, and passes everything else on.
+Whoever comes from outside only gets to the gateway. It serves the web interface, and passes everything else on. Every
+service has a database of its own. The ledger tells the others what has happened, and does not wait for them.
 
 ```mermaid
 flowchart LR
-    Browser --> Gateway --> Ledger --> db[(PostgreSQL)]
+    Browser --> Gateway
+    Gateway --> Ledger --> ledgerdb[(PostgreSQL)]
+    Gateway --> Notifications --> notificationsdb[(PostgreSQL)]
+    Ledger -. "money transferred" .-> RabbitMQ -.-> Notifications
 ```
 
 | Folder | What is in it |
 |---|---|
 | [`Gateway`](src/Gateway) | The web interface in plain JavaScript, and the way to the services |
 | [`Ledger`](src/Ledger) | The service that keeps the books: customers, wallets and payments |
-| [`BuildingBlocks`](src/BuildingBlocks) | What every service needs and nobody should write twice: the pipeline around the use cases, transactions, migrations, tokens, measurements |
+| [`Notifications`](src/Notifications) | The service that tells customers what has happened to their money |
+| [`BuildingBlocks`](src/BuildingBlocks) | What every service needs and nobody should write twice: the pipeline around the use cases, transactions, migrations, messages, tokens, measurements |
 
 The ledger consists of layers, each in a project of its own. An arrow means "depends on". The rules about money are at
 the end of all arrows, and know nothing about databases or HTTP.
@@ -75,7 +82,7 @@ flowchart LR
 | [`Domain`](src/Ledger/Mizan.Ledger.Domain) | The rules: when a transfer is allowed, and which entries it writes |
 | [`Application`](src/Ledger/Mizan.Ledger.Application) | A folder for every use case, with its command or query, its validator and its handler |
 | [`Persistence`](src/Ledger/Mizan.Ledger.Persistence) | The data access layer: repositories, migrations, and a `.sql` file for every statement |
-| [`Infrastructure`](src/Ledger/Mizan.Ledger.Infrastructure) | The key for the tokens, password hashing and the worker behind the outbox |
+| [`Infrastructure`](src/Ledger/Mizan.Ledger.Infrastructure) | The key for the tokens, password hashing and the way to the broker |
 | [`Api`](src/Ledger/Mizan.Ledger.Api) | The endpoints |
 
 Every use case runs through the same MediatR pipeline:
@@ -89,7 +96,7 @@ So a handler contains its use case and nothing else. A good place to start readi
 [`TransferMoneyHandler`](src/Ledger/Mizan.Ledger.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
 
 Why it is built like this, what the alternatives were and what it costs is written down in
-[thirteen short records](docs/adr/README.md).
+[fifteen short records](docs/adr/README.md).
 
 ## What it is doing right now
 
@@ -99,11 +106,11 @@ docker compose --profile monitoring up --build
 
 This also starts Grafana on <http://localhost:3000>. The dashboard shows how long payments take, how many are
 refused and why, and how late the news about them arrives. Every dot in *How long a payment takes* is a payment,
-and leads to its trace: statement by statement, up to the news for its recipient.
+and leads to its trace: statement by statement and from service to service, up to the news for its recipient.
 
 ![The trace of a payment that took 6 ms, with its statements and the news for its recipient](docs/images/trace.png)
 
-Seven alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
+Ten alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
 is done with OpenTelemetry, so any other product can take the place of Grafana.
 
 ## How much it can take
@@ -128,11 +135,11 @@ the dashboard looks like while the load goes up, until some requests are turned 
 
 | Tests | How many | They need |
 |---|---|---|
-| Unit tests | 73 | nothing |
-| Architecture tests, which keep services and layers apart | 18 | nothing |
+| Unit tests | 78 | nothing |
+| Architecture tests, which keep services and layers apart | 28 | nothing |
 | Tests of the gateway | 10 | nothing |
-| Integration tests with a real PostgreSQL | 65 | Docker |
-| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 48 | Docker and Java 21 |
+| Integration tests with a real PostgreSQL and a real RabbitMQ | 105 | Docker |
+| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 49 | Docker and Java 21 |
 
 With the .NET 10 SDK, this runs the first four:
 
@@ -141,8 +148,21 @@ dotnet test
 ```
 
 [The end-to-end tests](e2e/README.md) also compare screens with approved pictures, check their accessibility, and
-cut the connection in the middle of a payment. GitHub Actions runs everything on every push, and a small version
-of the load test as well.
+cut the connection in the middle of a payment. Three more scenarios make sure that the dashboard and the alerts look for
+something that is really measured. GitHub Actions runs everything on every push, and a small version of the load
+test as well.
+
+## Working on it
+
+The databases and the broker can stay in containers while the services run in your editor, where you can stop them at any
+line:
+
+```bash
+docker compose up --detach ledger-db notifications-db broker
+```
+
+Then start `Mizan.Ledger.Api`, `Mizan.Notifications` and `Mizan.Gateway`, each with F5 or with `dotnet run`. The
+application is on <http://localhost:8080> again.
 
 ## What is missing
 

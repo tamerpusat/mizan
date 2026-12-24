@@ -94,8 +94,8 @@ public final class PaymentsSimulation extends Simulation {
             .exec(MizanApi.statement());
 
     /**
-     * News goes out in the order in which things happened. When somebody hears about the very last payment,
-     * everybody has heard about theirs. That must not take long, or the application has fallen behind.
+     * News arrives more or less in the order in which things happened. When somebody hears about the very last payment,
+     * there is hardly any left. That must not take long, or the application has fallen behind.
      */
     private final ScenarioBuilder catchingUp = scenario("The news catches up")
             .exec(session -> choosePayment(session, LAST_AMOUNT))

@@ -6,7 +6,8 @@
       "applicationUrl": "http://localhost:8080",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ReverseProxy__Clusters__ledger__Destinations__ledger__Address": "http://localhost:8081"
+        "ReverseProxy__Clusters__ledger__Destinations__ledger__Address": "http://localhost:8081",
+        "ReverseProxy__Clusters__notifications__Destinations__notifications__Address": "http://localhost:8082"
       }
     }
   }

@@ -21,6 +21,12 @@ public final class PaymentSteps {
         api.transfer(sender.account(), from, to, money, description);
     }
 
+    @Given("{person} has tried in vain to send {money} to {person}")
+    public void hasTriedToSend(Person sender, Money money, Person recipient) {
+        var from = sender.wallet(money.currency());
+        api.transferInVain(sender.account(), from, recipient.wallet(money.currency()), money);
+    }
+
     @Given("the answer to the next payment of {person} gets lost")
     public void answerGetsLost(Person person) {
         person.browser().loseNextAnswerFrom(PAYMENTS);

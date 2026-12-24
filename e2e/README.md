@@ -29,6 +29,7 @@ opens the report. There is more to choose from:
 | `-Dgroups=smoke` | runs only the scenarios with the tag `@smoke` |
 | `-Dthreads=2` | runs two scenarios at a time instead of four |
 | `verify` without `-Pgrid` | uses the browser on this computer, and leaves out the comparison of pictures |
+| `-Pmonitoring` instead of `-Pgrid` | looks at [the monitoring](#monitoring) and at nothing else, without any browser |
 | `test` instead of `verify` | runs only the tests of the framework itself, without any browser |
 
 All settings are in [e2e.properties](src/main/resources/e2e.properties).
@@ -92,8 +93,23 @@ When a page is meant to look different, take new pictures, look at them, and com
 There is one set for every browser and language, so this has to be repeated with the others. A failure shows
 the approved picture, the new one and the difference between them in the report.
 
+## Monitoring
+
+A chart that looks for something that nobody measures stays empty, and an alert stays quiet for good. Both look as if
+everything were fine. So [monitoring.feature](src/test/resources/features/monitoring.feature) makes a payment, asks the
+running Prometheus for everything that a chart or an alert looks for, and follows the payment through all services.
+
+```bash
+docker compose --profile monitoring up --build --detach
+```
+
+```bash
+./mvnw verify -Pmonitoring
+```
+
 ## The report
 
 For every failure, [Allure](https://allurereport.org) shows the step, what was expected, a screenshot of
-everyone in the scenario, and the requests that prepared it. Requests that contain passwords or tokens are
-left out. Allure adds Google Tag Manager to its pages, and has no setting to leave it out.
+everyone in the scenario, and the requests that prepared it. Each of these has a `traceparent`. The number in the middle
+of it leads to everything that the services did because of the request, if you search for it in Grafana under *Explore*
+and *Tempo*. Requests that contain passwords or tokens are left out. Allure adds Google Tag Manager to its pages, and has no setting to leave it out.

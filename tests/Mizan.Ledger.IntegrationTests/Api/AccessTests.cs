@@ -1,9 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -11,21 +8,13 @@ using Mizan.Ledger.IntegrationTests.Infrastructure;
 
 namespace Mizan.Ledger.IntegrationTests.Api;
 
-public sealed class AccessTests(LedgerApi api, PostgresServer server) : IClassFixture<LedgerApi>
+public sealed class AccessTests(LedgerApi api, PostgresServer server, BrokerServer broker) : IClassFixture<LedgerApi>
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    /// <summary>Reads the routing table, so an endpoint that is added later is covered without touching this test.</summary>
     [Fact]
-    public void Only_these_endpoints_work_without_signing_in()
-    {
-        var open = api.Services.GetRequiredService<EndpointDataSource>().Endpoints
-            .OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.Metadata.GetMetadata<IAuthorizeData>() is null
-                || endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
-            .Select(endpoint => endpoint.RoutePattern.RawText);
-
-        open.ShouldBe(
+    public void Only_these_endpoints_work_without_signing_in() =>
+        api.Services.GetEndpointsWithoutSignIn().ShouldBe(
             [
                 "/api/v1/auth/register",
                 "/api/v1/auth/login",
@@ -35,7 +24,6 @@ public sealed class AccessTests(LedgerApi api, PostgresServer server) : IClassFi
                 "/.well-known/jwks.json",
             ],
             ignoreOrder: true);
-    }
 
     [Theory]
     [InlineData("GET", "/api/v1/operations/trial-balance")]
@@ -96,7 +84,7 @@ public sealed class AccessTests(LedgerApi api, PostgresServer server) : IClassFi
     [InlineData("a password instead of a key")]
     public async Task Without_a_usable_key_the_service_does_not_start(string key)
     {
-        await using var broken = new ApiWithKey(server, key);
+        await using var broken = new ApiWithKey(server, broker, key);
         await broken.InitializeAsync();
 
         Should.Throw<OptionsValidationException>(broken.CreateClient).Message.ShouldContain("SigningKey");
@@ -115,7 +103,7 @@ public sealed class AccessTests(LedgerApi api, PostgresServer server) : IClassFi
         (await response.Content.ReadAsStringAsync(Cancellation)).ShouldNotContain("Exception");
     }
 
-    private sealed class ApiWithKey(PostgresServer server, string key) : LedgerApi(server)
+    private sealed class ApiWithKey(PostgresServer server, BrokerServer broker, string key) : LedgerApi(server, broker)
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {

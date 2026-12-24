@@ -14,6 +14,8 @@ public interface IWalletRepository
     Task<IReadOnlyList<Wallet>> GetForUpdateAsync(
         IReadOnlyCollection<Guid> walletIds, CancellationToken cancellationToken);
 
-    /// <summary>Saves the balance and the status. The wallet must have been loaded for update.</summary>
+    /// <summary>
+    /// Saves the balance, the status and the wallet's domain events. It must have been loaded for update.
+    /// </summary>
     Task UpdateAsync(Wallet wallet, CancellationToken cancellationToken);
 }

@@ -1,4 +1,5 @@
 using Mizan.Ledger.Domain.Transactions;
+using Mizan.Ledger.Domain.Users;
 using Mizan.SharedKernel;
 
 namespace Mizan.Ledger.Domain.Wallets;
@@ -11,7 +12,7 @@ public sealed class Wallet : LedgerAccount
     private Wallet(
         Guid id,
         WalletNumber number,
-        Guid ownerId,
+        WalletOwner owner,
         Money balance,
         Money dailyTransferLimit,
         WalletStatus status,
@@ -19,7 +20,7 @@ public sealed class Wallet : LedgerAccount
         : base(id, balance.Currency)
     {
         Number = number;
-        OwnerId = ownerId;
+        Owner = owner;
         Balance = balance;
         DailyTransferLimit = dailyTransferLimit;
         Status = status;
@@ -28,7 +29,7 @@ public sealed class Wallet : LedgerAccount
 
     public WalletNumber Number { get; }
 
-    public Guid OwnerId { get; }
+    public WalletOwner Owner { get; }
 
     public Money Balance { get; private set; }
 
@@ -40,10 +41,12 @@ public sealed class Wallet : LedgerAccount
 
     public bool IsFrozen => Status == WalletStatus.Frozen;
 
-    public static Wallet Open(Guid ownerId, Currency currency, DateTimeOffset now) => new(
+    public WalletIdentity Identity => new(Id, Number, Owner);
+
+    public static Wallet Open(User owner, Currency currency, DateTimeOffset now) => new(
         Guid.CreateVersion7(now),
         WalletNumber.Generate(),
-        ownerId,
+        new WalletOwner(owner.Id, owner.FullName),
         Money.Zero(currency),
         Money.Of(DefaultDailyTransferLimit, currency),
         WalletStatus.Active,
@@ -53,14 +56,14 @@ public sealed class Wallet : LedgerAccount
     public static Wallet Restore(
         Guid id,
         WalletNumber number,
-        Guid ownerId,
+        WalletOwner owner,
         Money balance,
         Money dailyTransferLimit,
         WalletStatus status,
         DateTimeOffset openedAt) =>
-        new(id, number, ownerId, balance, dailyTransferLimit, status, openedAt);
+        new(id, number, owner, balance, dailyTransferLimit, status, openedAt);
 
-    public Result Freeze()
+    public Result Freeze(DateTimeOffset now)
     {
         if (IsFrozen)
         {
@@ -68,10 +71,11 @@ public sealed class Wallet : LedgerAccount
         }
 
         Status = WalletStatus.Frozen;
+        Raise(new WalletFrozen(Guid.CreateVersion7(now), now, Identity, Currency));
         return Result.Success();
     }
 
-    public Result Unfreeze()
+    public Result Unfreeze(DateTimeOffset now)
     {
         if (!IsFrozen)
         {
@@ -79,6 +83,7 @@ public sealed class Wallet : LedgerAccount
         }
 
         Status = WalletStatus.Active;
+        Raise(new WalletUnfrozen(Guid.CreateVersion7(now), now, Identity, Currency));
         return Result.Success();
     }
 

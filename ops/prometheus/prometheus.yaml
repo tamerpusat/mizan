@@ -1,10 +1,20 @@
-# For the Prometheus inside the Grafana image of compose.yaml. The application sends its measurements itself,
-# so there is nothing to scrape.
+# For the Prometheus inside the Grafana image of compose.yaml. The services send their measurements themselves.
 global:
   evaluation_interval: 15s
 
 rule_files:
   - alerts.yaml
+
+# Only the broker has to be asked. It would have hundreds of answers, so this asks for what the alerts and the
+# dashboard need: how many messages are in every queue, and how many listen to it.
+scrape_configs:
+  - job_name: broker
+    scrape_interval: 15s
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics, queue_consumer_count]
+    static_configs:
+      - targets: [broker:15692]
 
 otlp:
   promote_resource_attributes:

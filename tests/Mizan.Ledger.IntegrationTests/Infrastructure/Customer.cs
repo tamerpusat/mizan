@@ -1,5 +1,4 @@
 using System.Net.Http.Json;
-using Mizan.Ledger.Application.Notifications.GetNotifications;
 using Mizan.Ledger.Application.Wallets;
 using Mizan.Ledger.Application.Wallets.GetStatement;
 
@@ -42,9 +41,6 @@ public sealed record Customer(HttpClient Client, Guid WalletId, string WalletNum
         return (await Client.GetFromJsonAsync<Statement>(
             $"/api/v1/wallets/{WalletId}/statement?limit={limit}{cursor}", Cancellation))!;
     }
-
-    public async Task<List<NotificationItem>> GetNotificationsAsync() =>
-        (await Client.GetFromJsonAsync<List<NotificationItem>>("/api/v1/notifications", Cancellation))!;
 
     private async Task<HttpResponseMessage> PostAsync(string url, object body, string? idempotencyKey)
     {

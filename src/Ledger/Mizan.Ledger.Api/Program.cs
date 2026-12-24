@@ -5,6 +5,7 @@ using Mizan.Ledger.Api.Startup;
 using Mizan.Ledger.Application;
 using Mizan.Ledger.Infrastructure;
 using Mizan.Ledger.Persistence;
+using Mizan.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,7 +13,7 @@ builder.AddServiceDefaults("ledger");
 builder.Services
     .AddApplication()
     .AddPersistence(builder.Configuration.GetDatabaseConnectionString())
-    .AddInfrastructure()
+    .AddInfrastructure(builder.Configuration.GetBrokerConnectionString())
     .AddScoped<OperatorSeeder>();
 
 var app = builder.Build();

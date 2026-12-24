@@ -79,6 +79,18 @@ Feature: Payments
       And Ayşe has 900.00 TRY
       And Barış has 100.00 TRY
 
+  Rule: Payments go on, whatever else is out of order
+
+    Scenario: The notifications are away for a while
+      Given the notifications of Barış cannot be reached
+      When Ayşe sends 100.00 TRY to Barış for "Dinner"
+      Then Ayşe is told "100.00 TRY sent."
+      And Barış has 100.00 TRY
+      And Barış is told "Notifications cannot be shown right now. Your payments are not affected."
+      When the notifications of Barış can be reached again
+      Then Barış is notified "You received 100.00 TRY from Ayşe."
+      And Barış is no longer told "Notifications cannot be shown right now. Your payments are not affected."
+
   Rule: A crowd delays a payment, but does not stop it
 
     Scenario: Too much is going on for a moment

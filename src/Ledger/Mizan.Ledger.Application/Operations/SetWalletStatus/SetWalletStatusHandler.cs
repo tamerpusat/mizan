@@ -4,7 +4,8 @@ using Mizan.UseCases;
 
 namespace Mizan.Ledger.Application.Operations.SetWalletStatus;
 
-internal sealed class SetWalletStatusHandler(IWalletRepository wallets) : ICommandHandler<SetWalletStatusCommand>
+internal sealed class SetWalletStatusHandler(IWalletRepository wallets, TimeProvider clock)
+    : ICommandHandler<SetWalletStatusCommand>
 {
     public async Task<Result> Handle(SetWalletStatusCommand command, CancellationToken cancellationToken)
     {
@@ -22,7 +23,8 @@ internal sealed class SetWalletStatusHandler(IWalletRepository wallets) : IComma
 
         var wallet = (await wallets.GetForUpdateAsync([walletId.Value], cancellationToken)).Single();
 
-        var changed = command.Status == WalletStatus.Frozen ? wallet.Freeze() : wallet.Unfreeze();
+        var now = clock.GetUtcNow();
+        var changed = command.Status == WalletStatus.Frozen ? wallet.Freeze(now) : wallet.Unfreeze(now);
         if (changed.IsFailure)
         {
             return changed;

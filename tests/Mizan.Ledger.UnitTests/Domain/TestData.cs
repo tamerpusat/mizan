@@ -17,13 +17,14 @@ internal static class TestData
         decimal balance,
         Currency? currency = null,
         WalletStatus status = WalletStatus.Active,
-        decimal dailyLimit = Wallet.DefaultDailyTransferLimit)
+        decimal dailyLimit = Wallet.DefaultDailyTransferLimit,
+        string owner = "Test Customer")
     {
         currency ??= Currency.Try;
         return Wallet.Restore(
             Guid.NewGuid(),
             WalletNumber.Generate(),
-            Guid.NewGuid(),
+            new WalletOwner(Guid.NewGuid(), owner),
             Money.Of(balance, currency),
             Money.Of(dailyLimit, currency),
             status,

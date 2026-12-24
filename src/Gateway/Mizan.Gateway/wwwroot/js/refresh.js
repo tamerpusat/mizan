@@ -9,8 +9,8 @@ const PAUSE = 4000;
  * visible. If two loads overlap, only the newer one is shown, so a slow old answer cannot replace a
  * fresh one. The notice belongs on the screen, and tells the user when the data may be out of date.
  */
-export function autoRefresh(load, show) {
-  const notice = h('p', { class: 'notice', role: 'status', hidden: true }, t('app.connectionLost'));
+export function autoRefresh(load, show, message = t('app.connectionLost')) {
+  const notice = h('p', { class: 'notice', role: 'status', hidden: true }, message);
   let newest = 0;
   let timer;
   let hasStopped = false;

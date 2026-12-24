@@ -1,14 +1,14 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection;
 using Mizan.Ledger.Application.Auth;
-using Mizan.Ledger.Infrastructure.Outbox;
 using Mizan.Ledger.Infrastructure.Security;
+using Mizan.Messaging;
 
 namespace Mizan.Ledger.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string brokerConnectionString)
     {
         services.AddOptions<TokenSigningOptions>()
             .BindConfiguration(TokenSigningOptions.Section)
@@ -26,8 +26,7 @@ public static class DependencyInjection
             .Configure<TokenSigningKey>((options, key) =>
                 options.TokenValidationParameters.IssuerSigningKey = key.PublicKey);
 
-        services.AddHostedService<OutboxWorker>();
-        services.AddHostedService<OutboxMonitor>();
+        services.AddMessaging("ledger", brokerConnectionString).AddOutbox();
 
         return services;
     }

@@ -8,11 +8,12 @@ namespace Mizan.Ledger.Persistence;
 /// </summary>
 internal static class Sql
 {
-    private static readonly SqlFolder Folder = new(typeof(Sql).Assembly);
+    private static readonly SqlFolder Folder = new(typeof(Sql));
 
     internal static class Users
     {
         public static readonly string FindByEmail = Folder.Read("Users.FindByEmail");
+        public static readonly string Get = Folder.Read("Users.Get");
         public static readonly string Insert = Folder.Read("Users.Insert");
     }
 
@@ -50,20 +51,5 @@ internal static class Sql
         public static readonly string Get = Folder.Read("Idempotency.Get");
         public static readonly string Reserve = Folder.Read("Idempotency.Reserve");
         public static readonly string SaveResponse = Folder.Read("Idempotency.SaveResponse");
-    }
-
-    internal static class Outbox
-    {
-        public static readonly string Delete = Folder.Read("Outbox.Delete");
-        public static readonly string GetBacklog = Folder.Read("Outbox.GetBacklog");
-        public static readonly string Insert = Folder.Read("Outbox.Insert");
-        public static readonly string LockNext = Folder.Read("Outbox.LockNext");
-        public static readonly string RecordFailure = Folder.Read("Outbox.RecordFailure");
-    }
-
-    internal static class Notifications
-    {
-        public static readonly string GetLatest = Folder.Read("Notifications.GetLatest");
-        public static readonly string InsertForOwner = Folder.Read("Notifications.InsertForOwner");
     }
 }

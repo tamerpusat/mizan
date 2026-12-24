@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../BuildingBlocks/Mizan.Hosting/Mizan.Hosting.csproj" />
+    <ProjectReference Include="../../BuildingBlocks/Mizan.Messaging/Mizan.Messaging.csproj" />
     <ProjectReference Include="../Mizan.Ledger.Application/Mizan.Ledger.Application.csproj" />
   </ItemGroup>
 </Project>

@@ -13,7 +13,7 @@ internal sealed class DepositMoneyHandler(
         DepositMoneyCommand command, CancellationToken cancellationToken)
     {
         var wallet = (await wallets.GetForUpdateAsync([command.WalletId], cancellationToken)).SingleOrDefault();
-        if (wallet is null || wallet.OwnerId != currentUser.Id)
+        if (wallet is null || wallet.Owner.Id != currentUser.Id)
         {
             return WalletErrors.NotFound;
         }

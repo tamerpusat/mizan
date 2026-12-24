@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mizan.Ledger.Application;
 using Mizan.Ledger.Application.Auth;
-using Mizan.Ledger.Application.Notifications;
 using Mizan.Ledger.Application.Operations;
 using Mizan.Ledger.Application.Wallets;
 using Mizan.Ledger.Domain.Transactions;
@@ -41,7 +40,6 @@ internal sealed class ApplicationFixture : IDisposable
             .AddSingleton(CurrentUser)
             .AddSingleton(IdempotencyStore)
             .AddSingleton(Ledger)
-            .AddSingleton(Substitute.For<INotificationRepository>())
             .AddSingleton(Substitute.For<IOperationsQueries>())
             .AddSingleton(PasswordHasher)
             .AddSingleton(TokenIssuer)
@@ -89,7 +87,7 @@ internal sealed class ApplicationFixture : IDisposable
         var wallet = Wallet.Restore(
             Guid.NewGuid(),
             WalletNumber.Generate(),
-            UserId,
+            new WalletOwner(UserId, "Test Customer"),
             TestData.Lira(balance),
             TestData.Lira(Wallet.DefaultDailyTransferLimit),
             status,

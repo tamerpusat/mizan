@@ -84,7 +84,7 @@ public sealed class LedgerTransaction : AggregateRoot
         if (posted.IsSuccess)
         {
             posted.Value.Raise(new MoneyDeposited(
-                Guid.CreateVersion7(now), now, posted.Value.Id, wallet.Id, amount.Amount, amount.Currency.Code));
+                Guid.CreateVersion7(now), now, posted.Value.Id, amount, wallet.Identity));
         }
 
         return posted;
@@ -138,13 +138,7 @@ public sealed class LedgerTransaction : AggregateRoot
         if (posted.IsSuccess)
         {
             posted.Value.Raise(new MoneyTransferred(
-                Guid.CreateVersion7(now),
-                now,
-                posted.Value.Id,
-                source.Id,
-                destination.Id,
-                amount.Amount,
-                amount.Currency.Code));
+                Guid.CreateVersion7(now), now, posted.Value.Id, amount, source.Identity, destination.Identity));
         }
 
         return posted;
@@ -177,10 +171,22 @@ public sealed class LedgerTransaction : AggregateRoot
         if (posted.IsSuccess)
         {
             posted.Value.Raise(new TransactionReversed(
-                Guid.CreateVersion7(now), now, posted.Value.Id, original.Id));
+                Guid.CreateVersion7(now),
+                now,
+                posted.Value.Id,
+                original.Id,
+                original.Amount,
+                From: FindWallet(change => change.Amount < 0)!.Identity,
+                To: FindWallet(change => change.Amount > 0)?.Identity));
         }
 
         return posted;
+
+        Wallet? FindWallet(Func<Money, bool> hasChange) => legs
+            .Where(leg => hasChange(leg.Change))
+            .Select(leg => leg.Account)
+            .OfType<Wallet>()
+            .SingleOrDefault();
     }
 
     /// <summary>Checks every leg before applying any, so a refused posting leaves no trace.</summary>

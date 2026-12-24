@@ -7,13 +7,16 @@ The most important question first: **can money be lost?** No. A payment is one d
 of it happened or nothing, whatever breaks around it. To see that the books still balance, sign in to the
 application as an operator.
 
+The second one: **which service is it?** Most alerts say so. Only the ledger moves money. When any of the others is
+out of order, payments go on, and what the others have missed is delivered to them later.
+
 ## PaymentsFail
 
 More than one payment in a hundred ends with an exception. The customer sees an error and can try again: the
 failed payment was rolled back together with its idempotency key.
 
 1. Look at *HTTP answers*. If everything fails and not only payments, the cause is probably the database. Go on
-   with [ApplicationIsSilent](#applicationissilent).
+   with [ServiceIsSilent](#serviceissilent).
 2. In Grafana, open *Explore*, choose *Tempo* and search for
    `{ name = "TransferMoneyCommand" && status = error }`. The span contains the exception.
 3. If it began with a new version, go back to the one before.
@@ -42,40 +45,77 @@ a second. That protects the others: they are served, and the instance does not c
 3. Only if the processors of the database still have something to give, let every instance do more at once:
    `Overload__RequestsAtOnce`, and with it `Maximum Pool Size`. On a busy database, this makes everybody wait longer.
 
-## NewsIsStuck
+## MessagesAreNotSent
 
-An event has been waiting for more than a minute and nobody has tried to handle it. Payments still work, but
-their recipients are not told. Nothing is lost, everything is delivered later.
+A service has had something to say for more than a minute, and the broker has not got it. The message is safe in the
+outbox of the service, and is sent as soon as that is possible.
 
-1. Look at *News that is still waiting*. If the line rises steadily, the workers are too slow for this many
-   payments. Add an instance: any number of workers can share the outbox.
-2. If they have stopped completely, look in the log for `The outbox could not be processed`.
-3. Somebody may be holding a lock:
+1. Look in the log of the service. `The OutboxWorker was interrupted` means that the broker cannot be reached.
+   `docker compose ps broker` says whether it runs. It stops taking messages when its disk or its memory is almost
+   full, and says so at the top of its own page, http://localhost:15672.
+2. `messages stay in the outbox … because the broker has no queue for them` means that a service sends something for
+   which there is no binding in [definitions.json](../ops/rabbitmq/definitions.json). That happens when a new version
+   is there before the new definitions are. Import them, and within a minute the messages are on their way.
+3. If the log is quiet, somebody may be holding a lock in the database of the service:
 
    ```sql
-   SELECT pid, state, now() - xact_start AS since, left(query, 80) AS query
+   SELECT pid, state, now() - xact_start AS since, left(regexp_replace(query, '--[^\n]*\n', '', 'g'), 80) AS query
    FROM pg_stat_activity
-   WHERE datname = 'ledger' AND xact_start < now() - interval '1 minute';
+   WHERE datname = current_database() AND xact_start < now() - interval '1 minute';
    ```
 
-## NewsWasGivenUp
+## NobodyListens
 
-An event failed eight times within about four minutes and was set aside. The others go on.
+There is a queue at the broker that nobody takes messages out of. They are safe there, and wait.
 
-1. See what it was and why it failed:
+1. If [ServiceIsSilent](#serviceissilent) went off as well, begin there: the service with the name of the queue is gone.
+2. If it runs, look in its log for `The InboxReceiver was interrupted`. The reason is in the same place, for example
+   a wrong password after it has been changed.
+
+## MessagesAreNotHandled
+
+A message has been in the inbox of a service for more than a minute, and nobody has tried to handle it.
+
+1. Look at *Messages that are waiting*. If the line of the inboxes rises steadily, the workers are too slow for this
+   many messages. Add an instance: any number of them can share an inbox.
+2. If they have stopped completely, look in the log for `The InboxWorker was interrupted`.
+3. Somebody may be holding a lock. The query in [MessagesAreNotSent](#messagesarenotsent) finds out who.
+
+## MessagesWereGivenUp
+
+A message failed eight times within about four minutes and was set aside. The others go on.
+
+1. See what it was and why it failed, in the database of the service:
 
    ```sql
-   SELECT id, type, occurred_at, last_error FROM outbox_messages WHERE given_up_at IS NOT NULL;
+   SELECT id, name, occurred_at, last_error FROM messaging.inbox WHERE given_up_at IS NOT NULL;
    ```
 
-2. When the cause is gone, let the workers try again:
+2. When the cause is gone, let the service try again:
 
    ```sql
-   UPDATE outbox_messages SET attempts = 0, next_attempt_at = now(), given_up_at = NULL
+   UPDATE messaging.inbox SET attempts = 0, next_attempt_at = now(), given_up_at = NULL
    WHERE given_up_at IS NOT NULL;
    ```
 
-Customers are not told twice, even if the event had been handled in part.
+Nothing happens twice because of that. What a failed attempt had written was rolled back.
+
+## MessagesCannotBeRead
+
+The broker has put a message aside, because the service for which it was meant could not even store it: it was not in
+the form of a message, or the service broke down twenty times while it had it. Something is wrong with the sender.
+
+1. On http://localhost:15672, open the queue `dead-letters` and choose *Get messages*. The header
+   `x-first-death-queue` says where the message was going.
+2. If it was not meant for anybody, remove it with *Purge messages*.
+3. If it has to arrive after all, correct the cause, and then let the broker move everything back into the queue where it
+   was going, here `notifications`:
+
+   ```bash
+   docker compose exec broker rabbitmq-plugins enable rabbitmq_shovel rabbitmq_shovel_management
+   ```
+
+   Now the page of the queue has a section *Move messages*.
 
 ## ConnectionsRunOut
 
@@ -84,24 +124,25 @@ wait for one, and after 15 seconds they fail. Being busy is not enough for that,
 connections than it works on requests.
 
 1. Compare `Maximum Pool Size` with `Overload__RequestsAtOnce`. The pool needs about ten more: for signing in, for
-   the outbox and for the health checks.
+   the outbox and the inbox, and for the health checks.
 2. If the numbers are right, something new keeps connections and does not give them back. This shows for how long,
    and which statement was the last on each:
 
    ```sql
-   SELECT state, now() - state_change AS since, left(query, 80) AS query
+   SELECT state, now() - state_change AS since, left(regexp_replace(query, '--[^\n]*\n', '', 'g'), 80) AS query
    FROM pg_stat_activity
-   WHERE datname = 'ledger'
+   WHERE datname = current_database()
    ORDER BY since DESC;
    ```
 
 3. Until it is found, restarting the instance helps.
 
-## ApplicationIsSilent
+## ServiceIsSilent
 
-No instance reports what is waiting in the outbox. Every instance does that every ten seconds, unless it is
-gone or cannot reach the database.
+No instance of a service reports anything. With a database, every instance counts every ten seconds what is waiting
+there, unless it is gone or cannot reach it. The gateway has none, and is silent only if it is gone.
 
-1. Ask one of them: `/health/live` says whether it runs, `/health/ready` whether it reaches the database.
+1. Ask one of the instances: `/health/live` says whether it runs, `/health/ready` whether it reaches the database.
+   `/health/services` on the gateway asks every service.
 2. If it runs and does not reach the database, look there first.
 3. If both are fine, the reports do not arrive: look at `OTEL_EXPORTER_OTLP_ENDPOINT` and at the collector.

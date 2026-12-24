@@ -15,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
 public final class WalletSteps {
+    private static final String NOTIFICATIONS = "/api/v1/notifications";
+
     private final MizanApi api;
 
     @Given("{person} has a(n) {currency} wallet")
@@ -33,6 +35,16 @@ public final class WalletSteps {
         for (var i = 0; i < times; i++) {
             hasWalletWith(person, money);
         }
+    }
+
+    @Given("the notifications of {person} cannot be reached")
+    public void notificationsCannotBeReached(Person person) {
+        person.browser().cutOff(NOTIFICATIONS);
+    }
+
+    @When("the notifications of {person} can be reached again")
+    public void notificationsCanBeReachedAgain(Person person) {
+        person.browser().reconnect(NOTIFICATIONS);
     }
 
     @When("{person} opens a(n) {currency} wallet")

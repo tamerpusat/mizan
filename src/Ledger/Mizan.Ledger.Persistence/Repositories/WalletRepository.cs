@@ -1,10 +1,11 @@
 using Mizan.Database;
+using Mizan.Ledger.Application.Messages;
 using Mizan.Ledger.Domain.Transactions;
 using Mizan.Ledger.Domain.Wallets;
 
 namespace Mizan.Ledger.Persistence.Repositories;
 
-internal sealed class WalletRepository(DbSession session) : IWalletRepository
+internal sealed class WalletRepository(DbSession session, EventPublisher events) : IWalletRepository
 {
     public async Task<bool> TryAddAsync(Wallet wallet, CancellationToken cancellationToken)
     {
@@ -15,7 +16,7 @@ internal sealed class WalletRepository(DbSession session) : IWalletRepository
                 wallet.Id,
                 Currency = wallet.Currency.Code,
                 wallet.OpenedAt,
-                wallet.OwnerId,
+                OwnerId = wallet.Owner.Id,
                 Number = wallet.Number.Value,
                 Balance = wallet.Balance.Amount,
                 DailyTransferLimit = wallet.DailyTransferLimit.Amount,
@@ -44,6 +45,7 @@ internal sealed class WalletRepository(DbSession session) : IWalletRepository
         session.Enqueue(
             Sql.Wallets.Update,
             new { wallet.Id, Balance = wallet.Balance.Amount, Status = wallet.Status.ToString() });
+        events.Publish(wallet);
         return Task.CompletedTask;
     }
 
@@ -51,6 +53,7 @@ internal sealed class WalletRepository(DbSession session) : IWalletRepository
         Guid Id,
         string Number,
         Guid OwnerId,
+        string OwnerName,
         string Currency,
         decimal Balance,
         decimal DailyTransferLimit,
@@ -63,7 +66,7 @@ internal sealed class WalletRepository(DbSession session) : IWalletRepository
             return Wallet.Restore(
                 Id,
                 WalletNumber.Parse(Number).Value,
-                OwnerId,
+                new WalletOwner(OwnerId, OwnerName),
                 Money.Of(Balance, currency),
                 Money.Of(DailyTransferLimit, currency),
                 Status,

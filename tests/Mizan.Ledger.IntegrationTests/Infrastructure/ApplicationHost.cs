@@ -1,4 +1,3 @@
-using System.Diagnostics.Metrics;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -11,39 +10,36 @@ using Mizan.Ledger.Application.Wallets;
 using Mizan.Ledger.Application.Wallets.OpenWallet;
 using Mizan.Ledger.Domain.Users;
 using Mizan.Ledger.Persistence;
+using Mizan.Messaging;
 using Mizan.UseCases;
 
 namespace Mizan.Ledger.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// The application and persistence layers without the API: no HTTP and no background worker, and a clock
-/// that only moves when a test moves it. For tests about time and about the outbox.
+/// that only moves when a test moves it. For tests about time.
 /// </summary>
 internal sealed class ApplicationHost : IAsyncDisposable
 {
     private readonly ServiceProvider _services;
 
-    private ApplicationHost(string connectionString, Action<IServiceCollection>? configure)
-    {
-        var services = new ServiceCollection()
+    private ApplicationHost(string connectionString) =>
+        _services = new ServiceCollection()
             .AddLogging()
             .AddMetrics()
             .AddApplication()
             .AddPersistence(connectionString)
+            .AddMessaging("ledger", "amqp://nowhere")
+            .AddOutbox()
             .AddSingleton<TimeProvider>(Clock)
             .AddScoped<TestUser>()
-            .AddScoped<ICurrentUser>(provider => provider.GetRequiredService<TestUser>());
-        configure?.Invoke(services);
-        _services = services.BuildServiceProvider(validateScopes: true);
-    }
+            .AddScoped<ICurrentUser>(provider => provider.GetRequiredService<TestUser>())
+            .BuildServiceProvider(validateScopes: true);
 
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 1, 15, 9, 30, 0, TimeSpan.Zero));
 
-    public IMeterFactory Meters => _services.GetRequiredService<IMeterFactory>();
-
-    public static async Task<ApplicationHost> StartAsync(
-        PostgresServer server, Action<IServiceCollection>? configure = null, int maxConnections = 20) =>
-        new($"{await server.CreateLedgerDatabaseAsync()};Maximum Pool Size={maxConnections}", configure);
+    public static async Task<ApplicationHost> StartAsync(PostgresServer server) =>
+        new(await server.CreateLedgerDatabaseAsync());
 
     /// <summary>Runs something in a scope of its own, the way a request would.</summary>
     public async Task<T> InScopeAsync<T>(Func<IServiceProvider, Task<T>> action)
@@ -78,9 +74,6 @@ internal sealed class ApplicationHost : IAsyncDisposable
         services.GetRequiredService<TestUser>().Id = userId;
         return services.GetRequiredService<ISender>().Send(request, TestContext.Current.CancellationToken);
     });
-
-    public Task<IReadOnlyList<T>> QueryAsync<T>(string sql) => InScopeAsync(services =>
-        services.GetRequiredService<DbSession>().QueryAsync<T>(sql, null, TestContext.Current.CancellationToken));
 
     public ValueTask DisposeAsync() => _services.DisposeAsync();
 

@@ -1,11 +1,13 @@
 using Mizan.Ledger.Domain.Transactions;
+using Mizan.Ledger.Domain.Users;
 using Mizan.Ledger.Domain.Wallets;
 using Mizan.SharedKernel;
 using Mizan.UseCases;
 
 namespace Mizan.Ledger.Application.Wallets.OpenWallet;
 
-internal sealed class OpenWalletHandler(IWalletRepository wallets, ICurrentUser currentUser, TimeProvider clock)
+internal sealed class OpenWalletHandler(
+    IUserRepository users, IWalletRepository wallets, ICurrentUser currentUser, TimeProvider clock)
     : ICommandHandler<OpenWalletCommand, WalletSummary>
 {
     public async Task<Result<WalletSummary>> Handle(OpenWalletCommand command, CancellationToken cancellationToken)
@@ -16,7 +18,8 @@ internal sealed class OpenWalletHandler(IWalletRepository wallets, ICurrentUser 
             return currency.Error;
         }
 
-        var wallet = Wallet.Open(currentUser.Id, currency.Value, clock.GetUtcNow());
+        var owner = await users.GetAsync(currentUser.Id, cancellationToken);
+        var wallet = Wallet.Open(owner, currency.Value, clock.GetUtcNow());
 
         return await wallets.TryAddAsync(wallet, cancellationToken)
             ? WalletSummary.From(wallet)

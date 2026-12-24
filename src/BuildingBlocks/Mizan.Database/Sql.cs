@@ -2,7 +2,7 @@ namespace Mizan.Database;
 
 internal static class Sql
 {
-    private static readonly SqlFolder Folder = new(typeof(Sql).Assembly);
+    private static readonly SqlFolder Folder = new(typeof(Sql));
 
     internal static class Health
     {

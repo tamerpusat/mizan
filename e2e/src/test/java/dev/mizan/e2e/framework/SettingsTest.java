@@ -16,6 +16,7 @@ import org.testng.annotations.Test;
 public class SettingsTest {
     private static final Map<String, String> COMPLETE = Map.of(
             "app.url", "http://localhost:8080",
+            "grafana.url", "http://localhost:3000",
             "browser", "chrome",
             "headless", "true",
             "language", "tr",

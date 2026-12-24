@@ -88,10 +88,13 @@
 
   "notifications.title": "Bildirimler",
   "notifications.empty": "Para geldiğinde burada haber vereceğiz.",
+  "notifications.unavailable": "Bildirimler şu anda gösterilemiyor. Ödemeleriniz bundan etkilenmez.",
   "notification.MoneyAdded": "Cüzdanınıza {amount} yüklendi.",
   "notification.MoneyReceived": "{counterparty} size {amount} gönderdi.",
   "notification.MoneyReturned": "Bir işlem geri alındı: {amount} cüzdanınıza iade edildi.",
   "notification.MoneyTakenBack": "Bir işlem geri alındı: {amount} cüzdanınızdan düşüldü.",
+  "notification.WalletFrozen": "{currency} cüzdanınız donduruldu.",
+  "notification.WalletUnfrozen": "{currency} cüzdanınızı yeniden kullanabilirsiniz.",
 
   "statement.title": "Hesap hareketleri",
   "statement.empty": "Henüz hareket yok. İlk kaydı görmek için para yükleyin.",

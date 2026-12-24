@@ -1,10 +1,11 @@
 import { api } from '../api.js';
 import { h, keyedList } from '../dom.js';
 import { formMessage, onSubmit } from '../forms.js';
-import { formatAmount, formatMoment, formatMoney } from '../format.js';
+import { formatAmount } from '../format.js';
 import { t } from '../i18n.js';
 import { page } from '../layout.js';
 import { autoRefresh } from '../refresh.js';
+import { notificationPanel } from './notifications.js';
 import { walletPanel } from './wallet-panel.js';
 
 const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP'];
@@ -17,19 +18,18 @@ export function walletsView() {
 
   const picker = walletPicker(select);
   const place = h('div', {});
-  const notifications = notificationList();
+  const notifications = notificationPanel();
   const live = autoRefresh(load, show);
 
   async function load() {
-    const [wallets, news] = await Promise.all([api.wallets(), api.notifications()]);
+    const wallets = await api.wallets();
     const wallet = wallets.find(({ id }) => id === selectedId) ?? wallets[0] ?? null;
-    return { wallets, news, wallet, statement: wallet && await api.statement(wallet.id) };
+    return { wallets, wallet, statement: wallet && await api.statement(wallet.id) };
   }
 
-  function show({ wallets, news, wallet, statement }) {
+  function show({ wallets, wallet, statement }) {
     selectedId = wallet?.id ?? null;
     picker.show(wallets, selectedId);
-    notifications.show(news);
     if (wallet === null) return;
 
     if (panel?.walletId !== wallet.id) {
@@ -44,8 +44,13 @@ export function walletsView() {
     return live.refresh();
   }
 
+  function stop() {
+    live.stop();
+    notifications.stop();
+  }
+
   live.refresh();
-  return { title: t('wallets.title'), element: page(live.notice, picker.element, place), stop: live.stop };
+  return { title: t('wallets.title'), element: page(live.notice, picker.element, place), stop };
 }
 
 /** The wallets as index tabs, and the form that opens another one. */
@@ -80,23 +85,6 @@ function walletPicker(onSelect) {
 
       showTabs(wallets.map(({ id, currency, balance }) => ({ id, currency, balance })));
       for (const tab of tabs.children) tab.setAttribute('aria-pressed', tab.dataset.walletId === openId);
-    },
-  };
-}
-
-function notificationList() {
-  const list = h('ul', { class: 'notifications' });
-  const showItems = keyedList(list, ({ id }) => id, ({ kind, amount, currency, counterparty, createdAt }) =>
-    h('li', { 'data-testid': 'notification' },
-      h('span', {}, t(`notification.${kind}`, { amount: formatMoney(amount, currency), counterparty })),
-      h('time', { datetime: createdAt }, formatMoment(createdAt))));
-  const empty = h('p', { class: 'hint' }, t('notifications.empty'));
-
-  return {
-    element: h('section', {}, h('h2', {}, t('notifications.title')), empty, list),
-    show(items) {
-      showItems(items);
-      empty.hidden = items.length > 0;
     },
   };
 }

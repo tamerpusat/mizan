@@ -1,6 +1,5 @@
 using System.Net.Http.Json;
-using Mizan.Ledger.Application.Notifications;
-using Mizan.Ledger.Application.Notifications.GetNotifications;
+using Mizan.Ledger.Application.Messages;
 using Mizan.Ledger.IntegrationTests.Infrastructure;
 
 namespace Mizan.Ledger.IntegrationTests.Api;
@@ -32,22 +31,21 @@ public sealed class TransferTests(LedgerApi api) : IClassFixture<LedgerApi>
     }
 
     [Fact]
-    public async Task The_recipient_is_notified_shortly_afterwards()
+    public async Task The_other_services_hear_about_a_transfer_shortly_afterwards()
     {
         var ayse = await api.NewCustomerAsync(balance: 1_000, name: "Ayşe Yılmaz");
-        var baris = await api.NewCustomerAsync();
+        var baris = await api.NewCustomerAsync(name: "Barış Demir");
 
-        await ayse.TransferAsync(baris, 1_000);
+        var receipt = await (await ayse.TransferAsync(baris, 250.75m)).ReadReceiptAsync();
 
-        var notifications = await Eventually.GetAsync(baris.GetNotificationsAsync, items => items.Count > 0);
-        var notification = notifications.ShouldHaveSingleItem();
-        notification.Kind.ShouldBe(nameof(NotificationKind.MoneyReceived));
-        (notification.Amount, notification.Currency).ShouldBe((1_000, "TRY"));
-        notification.Counterparty.ShouldBe("Ayşe Yılmaz");
+        var transfer = await api.Listener.HearAsync<MoneyTransferredMessage>(about => about.To.WalletId == baris.WalletId);
+        (transfer.TransactionId, transfer.Amount, transfer.Currency).ShouldBe((receipt.TransactionId, 250.75m, "TRY"));
+        (transfer.From.WalletNumber, transfer.From.OwnerName).ShouldBe((ayse.WalletNumber, "Ayşe Yılmaz"));
+        (transfer.To.WalletNumber, transfer.To.OwnerName).ShouldBe((baris.WalletNumber, "Barış Demir"));
     }
 
     [Fact]
-    public async Task A_refused_transfer_changes_nothing_and_notifies_nobody()
+    public async Task A_refused_transfer_changes_nothing_and_nobody_hears_of_it()
     {
         var sender = await api.NewCustomerAsync(balance: 10);
         var recipient = await api.NewCustomerAsync();
@@ -55,10 +53,10 @@ public sealed class TransferTests(LedgerApi api) : IClassFixture<LedgerApi>
         var refused = await sender.TransferAsync(recipient, 10.01m);
         await refused.ShouldBeRefusedAsync(HttpStatusCode.UnprocessableEntity, "Wallet.InsufficientFunds");
 
-        // A second transfer that does work proves that the notification had enough time to arrive.
+        // Hears of the first transfer to this wallet, so it would be the refused one if there were a message about it.
         await sender.TransferAsync(recipient, 1);
-        var notifications = await Eventually.GetAsync(recipient.GetNotificationsAsync, items => items.Count > 0);
-        notifications.ShouldHaveSingleItem().Amount.ShouldBe(1);
+        var transfer = await api.Listener.HearAsync<MoneyTransferredMessage>(about => about.To.WalletId == recipient.WalletId);
+        transfer.Amount.ShouldBe(1);
         (await sender.GetBalanceAsync()).ShouldBe(9);
         (await recipient.GetStatementAsync()).Lines.Count.ShouldBe(1);
     }
@@ -131,10 +129,12 @@ public sealed class TransferTests(LedgerApi api) : IClassFixture<LedgerApi>
         await backOffice.PostAsync($"/api/v1/operations/wallets/{customer.WalletNumber}/unfreeze", null, Cancellation);
 
         (await customer.TransferAsync(friend, 1)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await api.Listener.HearAsync<WalletFrozenMessage>(about => about.Wallet.WalletId == customer.WalletId);
+        await api.Listener.HearAsync<WalletUnfrozenMessage>(about => about.Wallet.WalletId == customer.WalletId);
     }
 
     [Fact]
-    public async Task A_reversal_returns_the_money_and_tells_both_customers()
+    public async Task A_reversal_returns_the_money()
     {
         var sender = await api.NewCustomerAsync(balance: 100);
         var recipient = await api.NewCustomerAsync();
@@ -153,11 +153,7 @@ public sealed class TransferTests(LedgerApi api) : IClassFixture<LedgerApi>
         // The original is still there: history is added to, never rewritten.
         (await recipient.GetStatementAsync()).Lines.Select(line => line.Amount).ShouldBe([-60m, 60m]);
 
-        await Eventually.GetAsync(sender.GetNotificationsAsync, HasOne(NotificationKind.MoneyReturned));
-        await Eventually.GetAsync(recipient.GetNotificationsAsync, HasOne(NotificationKind.MoneyTakenBack));
-
-        static Func<List<NotificationItem>, bool> HasOne(NotificationKind kind) =>
-            items => items.Any(item => item.Kind == kind.ToString() && item.Amount == 60);
+        await api.Listener.HearAsync<TransactionReversedMessage>(about => about.OriginalTransactionId == transfer.TransactionId);
     }
 
     [Fact]

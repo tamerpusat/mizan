@@ -32,7 +32,7 @@ internal sealed class TransferMoneyHandler(
             [command.SourceWalletId, destinationId.Value], cancellationToken);
 
         var source = locked.SingleOrDefault(wallet => wallet.Id == command.SourceWalletId);
-        if (source is null || source.OwnerId != currentUser.Id)
+        if (source is null || source.Owner.Id != currentUser.Id)
         {
             return WalletErrors.NotFound;
         }

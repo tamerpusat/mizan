@@ -13,12 +13,15 @@ import java.util.Locale;
  * application does not make its customers come later.
  */
 enum Load {
-    /** The same all the time, to see whether something piles up. */
+    /**
+     * The same all the time, to see whether something piles up. It begins slowly, because in its first seconds this test
+     * needs the processors itself: the JVM is still compiling it.
+     */
     STEADY {
         @Override
         OpenInjectionStep[] payments(int perSecond, Duration time) {
             return new OpenInjectionStep[] {
-                rampUsersPerSec(1).to(perSecond).during(Duration.ofSeconds(5)),
+                rampUsersPerSec(1).to(perSecond).during(Duration.ofSeconds(10)),
                 constantUsersPerSec(perSecond).during(time)
             };
         }

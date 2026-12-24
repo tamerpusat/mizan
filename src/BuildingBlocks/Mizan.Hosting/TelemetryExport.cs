@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,9 +29,7 @@ public static class TelemetryExport
         services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddService(name, serviceNamespace: "mizan"))
             .WithTracing(tracing => tracing
-                // Not the files of the interface and not the health checks: there are many, and they say little.
-                .AddAspNetCoreInstrumentation(options =>
-                    options.Filter = context => context.Request.Path.StartsWithSegments("/api", StringComparison.Ordinal))
+                .AddAspNetCoreInstrumentation(options => options.Filter = IsWorthATrace)
                 .AddSource(Telemetry.Name, Database))
             .WithMetrics(metrics => metrics
                 .AddMeter(
@@ -47,4 +46,15 @@ public static class TelemetryExport
 
         return services;
     }
+
+    /// <summary>
+    /// Whatever may change something, and one in ten of the requests that only read: there are many of them, and one
+    /// is like the other. The gateway decides that for everybody behind it. Not the files of the interface and not the
+    /// health checks.
+    /// </summary>
+    private static bool IsWorthATrace(HttpContext context) =>
+        context.Request.Path.StartsWithSegments("/api", StringComparison.Ordinal)
+        && (Activity.Current is { HasRemoteParent: true }
+            || !HttpMethods.IsGet(context.Request.Method)
+            || Random.Shared.Next(10) == 0);
 }

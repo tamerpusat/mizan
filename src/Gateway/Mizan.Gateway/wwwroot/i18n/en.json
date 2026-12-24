@@ -88,10 +88,13 @@
 
   "notifications.title": "Notifications",
   "notifications.empty": "You will be told here when money arrives.",
+  "notifications.unavailable": "Notifications cannot be shown right now. Your payments are not affected.",
   "notification.MoneyAdded": "{amount} was added to your wallet.",
   "notification.MoneyReceived": "You received {amount} from {counterparty}.",
   "notification.MoneyReturned": "A transaction was reversed: {amount} was returned to your wallet.",
   "notification.MoneyTakenBack": "A transaction was reversed: {amount} was taken back from your wallet.",
+  "notification.WalletFrozen": "Your {currency} wallet has been frozen.",
+  "notification.WalletUnfrozen": "You can use your {currency} wallet again.",
 
   "statement.title": "Statement",
   "statement.empty": "Nothing here yet. Add some money to see the first entry.",

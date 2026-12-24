@@ -9,7 +9,7 @@ public sealed class TestGateway(string serviceAddress) : WebApplicationFactory<P
     public const int SignInsPerMinute = 3;
 
     /// <summary>The names under which the gateway knows the services.</summary>
-    private static readonly string[] Names = ["ledger"];
+    private static readonly string[] Names = ["ledger", "notifications"];
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

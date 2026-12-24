@@ -1,4 +1,5 @@
 using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Dependencies;
 using ArchUnitNET.Fluent.Syntax.Elements.Types;
 using ArchUnitNET.Loader;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
@@ -10,13 +11,14 @@ namespace Mizan.ArchitectureTests;
 internal static class Assemblies
 {
     public static readonly Assembly[] BuildingBlocks =
-        [.. Load("SharedKernel", "UseCases", "Database", "Hosting")];
+        [.. Load("SharedKernel", "UseCases", "Database", "Messaging", "Hosting")];
 
     /// <summary>What can be deployed on its own, each with the assemblies that belong to it alone.</summary>
     public static readonly Assembly[][] Applications =
     [
         [.. Load("Gateway")],
         [.. Load("Ledger.Domain", "Ledger.Application", "Ledger.Persistence", "Ledger.Infrastructure", "Ledger.Api")],
+        [.. Load("Notifications")],
     ];
 
     public static readonly Assembly[] All = [.. BuildingBlocks, .. Applications.SelectMany(assemblies => assemblies)];
@@ -25,6 +27,9 @@ internal static class Assemblies
 
     /// <param name="name">What follows after "Mizan.".</param>
     public static Assembly Named(string name) => All.Single(assembly => assembly.GetName().Name == $"Mizan.{name}");
+
+    /// <summary>What follows after "Mizan." in the names of all its assemblies, such as "Ledger".</summary>
+    public static string NameOf(Assembly[] application) => application[0].GetName().Name!.Split('.')[1];
 
     /// <summary>What the compiled assembly really uses, whether it is a project, a package or a framework.</summary>
     public static IEnumerable<string> ReferencesOf(Assembly assembly) => assembly.GetReferencedAssemblies()
@@ -41,6 +46,17 @@ internal static class Assemblies
             .Select(result => result.Description);
 
         violations.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Everything that these types use, whoever has made it. The conditions of the library, such as OnlyDependOn, would
+    /// leave out what does not belong to the solution.
+    /// </summary>
+    public static IEnumerable<ITypeDependency> DependenciesOf(GivenTypesConjunction types)
+    {
+        var found = types.GetObjects(Architecture).ToList();
+        found.ShouldNotBeEmpty();
+        return found.SelectMany(type => type.Dependencies);
     }
 
     private static IEnumerable<Assembly> Load(params string[] names) =>

@@ -18,6 +18,15 @@ public sealed partial class RunbookTests
         Find(LinkPattern(), Alerts).ShouldBe(alerts.Select(alert => alert.ToLowerInvariant()));
     }
 
+    /// <summary>A service that is gone cannot raise an alert itself. Somebody has to know that it should be there.</summary>
+    [Fact]
+    public void Every_service_is_missed_when_it_is_silent()
+    {
+        var names = Assemblies.Applications.Select(application => Assemblies.NameOf(application).ToLowerInvariant());
+
+        Find(MissedServicePattern(), Alerts).ShouldBe(names, ignoreOrder: true);
+    }
+
     private static string Read(string file) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ops", file));
 
     private static List<string> Find(Regex pattern, string text) =>
@@ -28,6 +37,9 @@ public sealed partial class RunbookTests
 
     [GeneratedRegex(@"^## (\w+)\r?$", RegexOptions.Multiline)]
     private static partial Regex ChapterPattern();
+
+    [GeneratedRegex(@"absent_over_time\(\w+\{service_name=""(\w+)""\}")]
+    private static partial Regex MissedServicePattern();
 
     [GeneratedRegex(@"runbook_url: \S+/docs/runbook\.md#(\w+)")]
     private static partial Regex LinkPattern();

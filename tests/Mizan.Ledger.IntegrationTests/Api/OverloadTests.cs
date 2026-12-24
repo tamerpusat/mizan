@@ -50,7 +50,7 @@ public sealed class OverloadTests(OverloadTests.SmallApi api) : IClassFixture<Ov
         customer.Client.GetAsync("/api/v1/wallets", Cancellation);
 
     /// <summary>Works on one request at a time and lets one more wait.</summary>
-    public sealed class SmallApi(PostgresServer server) : LedgerApi(server)
+    public sealed class SmallApi(PostgresServer server, BrokerServer broker) : LedgerApi(server, broker)
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {

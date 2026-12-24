@@ -9,7 +9,8 @@ namespace Mizan.ArchitectureTests;
 /// <summary>Things that are easy to forget when adding a feature, and that no compiler would point out.</summary>
 public sealed class ConventionTests
 {
-    private static readonly Type[] ApplicationTypes = Assemblies.Named("Ledger.Application").GetTypes();
+    private static readonly Type[] ApplicationTypes =
+        [.. Assemblies.Applications.SelectMany(application => application).SelectMany(assembly => assembly.GetTypes())];
 
     private static readonly Type[] Requests =
         [.. ApplicationTypes.Where(type => type.IsAssignableTo(typeof(IBaseRequest)) && !type.IsInterface)];

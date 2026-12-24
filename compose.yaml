@@ -20,16 +20,33 @@ x-environment: &environment
   OTEL_EXPORTER_OTLP_ENDPOINT: http://grafana:4317
   OTEL_METRIC_EXPORT_INTERVAL: 5000
 
+# For everybody but the ledger, which issues the tokens and knows its own key.
+x-tokens: &tokens
+  Tokens__MetadataAddress: http://ledger:8080/.well-known/openid-configuration
+  Tokens__RequireHttpsMetadata: "false"
+
+# Asks every second until the answer is yes, and then only twice a minute. Every question starts a new process.
+x-until-healthy: &until-healthy
+  start_period: 60s
+  start_interval: 1s
+  interval: 30s
+
 x-database: &database
-  image: postgres:17-alpine
+  # Not the smaller image with Alpine: its C library needs so much time to manage memory that a payment costs the
+  # database a fifth more.
+  image: postgres:17
   # How PostgreSQL carries out a prepared statement depends on how large the tables were when it last counted
   # them. A new database grows from nothing, so it counts every five seconds here instead of every minute.
   command: [postgres, -c, autovacuum_naptime=5s]
   healthcheck:
+    <<: *until-healthy
     # Over TCP, because the server that only sets up a new database does not listen there.
     test: ["CMD-SHELL", "pg_isready --host=localhost --username=$$POSTGRES_USER"]
-    interval: 1s
-    retries: 60
+
+x-database-environment: &database-environment
+  # The order of texts comes with PostgreSQL. By default it comes with the operating system, and an update of that can
+  # change it behind the back of every index.
+  POSTGRES_INITDB_ARGS: --locale-provider=builtin --locale=C.UTF-8
 
 services:
   # The only door to the outside. It serves the interface and passes everything else on.
@@ -45,6 +62,7 @@ services:
       RateLimiting__AuthRequestsPerMinute: 1000
     depends_on:
       - ledger
+      - notifications
 
   # Customers, wallets, payments, and the books that prove them.
   ledger:
@@ -56,17 +74,70 @@ services:
       # Kerberos is not used here, and looking for it fills the log with complaints. The pool only has to be a
       # little larger than the number of requests that are worked on at once.
       ConnectionStrings__Database: Host=ledger-db;Database=ledger;Username=ledger;Password=ledger;Gss Encryption Mode=Disable;Maximum Pool Size=30
+      ConnectionStrings__Broker: amqp://ledger:ledger@broker
     depends_on:
       ledger-db:
+        condition: service_healthy
+      # Payments go on without it. The log would only begin with complaints that it is not there yet.
+      broker:
         condition: service_healthy
 
   ledger-db:
     <<: *database
+    # For a service that runs outside of its container, for example in a debugger. The other database and the broker
+    # can be reached in the same way.
+    ports:
+      - "127.0.0.1:15432:5432"
     environment:
+      <<: *database-environment
       POSTGRES_USER: ledger
       POSTGRES_PASSWORD: ledger
     volumes:
-      - ledger-db:/var/lib/postgresql/data
+      - ledger-data:/var/lib/postgresql/data
+
+  # Tells customers what has happened to their money.
+  notifications:
+    <<: *application
+    build:
+      target: notifications
+    environment:
+      <<: [*environment, *tokens]
+      ConnectionStrings__Database: Host=notifications-db;Database=notifications;Username=notifications;Password=notifications;Gss Encryption Mode=Disable;Maximum Pool Size=30
+      ConnectionStrings__Broker: amqp://notifications:notifications@broker
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+
+  notifications-db:
+    <<: *database
+    ports:
+      - "127.0.0.1:15433:5432"
+    environment:
+      <<: *database-environment
+      POSTGRES_USER: notifications
+      POSTGRES_PASSWORD: notifications
+    volumes:
+      - notifications-data:/var/lib/postgresql/data
+
+  # Takes messages from one service to another, and keeps them while somebody is away. What it is doing can be seen on
+  # http://localhost:15672 with the user name "operator" and the same password.
+  broker:
+    image: rabbitmq:4.4.2-management-alpine
+    # Part of the name under which it stores its data.
+    hostname: broker
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - ./ops/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-mizan.conf:ro
+      - ./ops/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
+      - broker:/var/lib/rabbitmq
+    healthcheck:
+      <<: *until-healthy
+      # It opens this port when everything else is ready.
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5672"]
 
   # Grafana with everything it needs behind it, in one container: Prometheus for the measurements, Tempo for
   # the traces and Loki for the logs. Grafana Labs makes this image for development and demonstrations.
@@ -121,4 +192,6 @@ services:
     image: selenium/node-firefox:4.55.0-20261212
 
 volumes:
-  ledger-db:
+  broker:
+  ledger-data:
+  notifications-data:

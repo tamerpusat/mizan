@@ -10,8 +10,8 @@ Adını muhasebedeki mizandan alıyor: hiçbir paranın kaybolmadığını göst
 
 ![Bakiyesi, hesap hareketleri ve gönderilmek üzere olan bir ödemesiyle cüzdan ekranı](docs/images/wallet-tr.png)
 
-Uygulama .NET 10, PostgreSQL, Dapper, MediatR ve FluentValidation ile; uçtan uca testleri Java, Selenium,
-Cucumber, TestNG ve Allure ile yazıldı.
+Uygulama .NET 10, PostgreSQL, RabbitMQ, Dapper, MediatR ve FluentValidation ile; uçtan uca testleri Java,
+Selenium, Cucumber, TestNG ve Allure ile yazıldı.
 
 ## Çalıştırma
 
@@ -37,7 +37,9 @@ geçiyor.
 | Bağlantı kopar, müşteri ödemeyi yeniden gönderir | Idempotency anahtarı ödemeyle birlikte kaydediliyor; ikinci deneme yalnızca ilkinin yanıtını alıyor | [`ConcurrencyTests`](tests/Mizan.Ledger.IntegrationTests/Api/ConcurrencyTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
 | Bir hata yüzünden ödemenin yalnızca yarısı yazılır | PostgreSQL her commit'te kayıtları topluyor, toplam sıfır değilse reddediyor | [`LedgerRulesTests`](tests/Mizan.Ledger.IntegrationTests/Database/LedgerRulesTests.cs) |
 | Biri SQL ile geçmişi değiştirir | Trigger'lar defterde değişikliğe ve silmeye izin vermiyor | [`LedgerRulesTests`](tests/Mizan.Ledger.IntegrationTests/Database/LedgerRulesTests.cs) |
-| Uygulama, alıcıya haber veremeden çöker | Haber ödemeyle birlikte kaydediliyor. Arka plandaki işçi onu iletiyor, başaramazsa yeniden deniyor | [`OutboxTests`](tests/Mizan.Ledger.IntegrationTests/Outbox/OutboxTests.cs) |
+| Uygulama, alıcıya haber veremeden çöker | Haber ödemeyle birlikte kaydediliyor ve yerine ulaşana kadar iletiliyor. İki kez gelirse alan servis bunu fark ediyor | [`OutboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/OutboxTests.cs), [`InboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/InboxTests.cs) |
+| Bir servis, veritabanı ya da mesaj kuyruğu devre dışı kalır | Ödemeler devam ediyor, diğerlerinin kaçırdığı her şey onları bekliyor | [`DeliveryTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/DeliveryTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
+| Bir servis bir mesajı değiştirir, diğeri artık okuyamaz | Her servis neye ihtiyacı olduğunu yazıyor, diğerleri de gerçekten gönderdikleriyle karşılaştırıyor | [`ContractTests`](tests/Mizan.Ledger.IntegrationTests/Api/ContractTests.cs), [`contracts`](contracts) |
 | Herkes aynı anda ödeme yapar ve kimse yanıt alamaz | Uygulama yalnızca kısa sürede bitirebileceği kadar işi alıyor, diğerlerine hemen "bir saniye sonra yeniden dene" diyor | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [yük testi](load/README.md) |
 
 Bir gün yine de bir şey ters giderse gözden kaçmaz. Yönetim ekranı bütün defteri toplayıp her bakiyeyle
@@ -47,18 +49,23 @@ karşılaştırıyor:
 
 ## Mimari
 
-Dışarıdan gelen herkes yalnızca gateway'e ulaşabiliyor. Web arayüzünü o sunuyor, gerisini ilgili servise iletiyor.
+Dışarıdan gelen herkes yalnızca gateway'e ulaşabiliyor. Web arayüzünü o sunuyor, gerisini ilgili servise iletiyor. Her
+servisin kendi veritabanı var. Ledger olan biteni diğerlerine bildiriyor ve onları beklemiyor.
 
 ```mermaid
 flowchart LR
-    Tarayıcı --> Gateway --> Ledger --> db[(PostgreSQL)]
+    Tarayıcı --> Gateway
+    Gateway --> Ledger --> ledgerdb[(PostgreSQL)]
+    Gateway --> Notifications --> notificationsdb[(PostgreSQL)]
+    Ledger -. "para gönderildi" .-> RabbitMQ -.-> Notifications
 ```
 
 | Klasör | İçinde ne var? |
 |---|---|
 | [`Gateway`](src/Gateway) | Sade JavaScript ile yazılmış web arayüzü ve servislere giden yol |
 | [`Ledger`](src/Ledger) | Defteri tutan servis: müşteriler, cüzdanlar, ödemeler |
-| [`BuildingBlocks`](src/BuildingBlocks) | Her servisin ihtiyaç duyduğu ve iki kez yazılmaması gereken her şey: kullanım senaryolarını saran pipeline, transaction yönetimi, migration'lar, token'lar, ölçümler |
+| [`Notifications`](src/Notifications) | Müşterilere paralarına ne olduğunu haber veren servis |
+| [`BuildingBlocks`](src/BuildingBlocks) | Her servisin ihtiyaç duyduğu ve iki kez yazılmaması gereken her şey: kullanım senaryolarını saran pipeline, transaction yönetimi, migration'lar, mesajlaşma, token'lar, ölçümler |
 
 Ledger katmanlardan oluşuyor, her katman ayrı bir proje. Oklar "şuna bağımlı" anlamına geliyor. Para kuralları bütün
 okların ucunda duruyor; ne veritabanından ne de HTTP'den haberi var.
@@ -75,7 +82,7 @@ flowchart LR
 | [`Domain`](src/Ledger/Mizan.Ledger.Domain) | Kurallar: bir transfer ne zaman yapılabilir, deftere hangi kayıtları yazar |
 | [`Application`](src/Ledger/Mizan.Ledger.Application) | Her kullanım senaryosu için bir klasör: command veya query, validator ve handler |
 | [`Persistence`](src/Ledger/Mizan.Ledger.Persistence) | Data Access Layer: repository'ler, migration'lar ve her sorgu için ayrı bir `.sql` dosyası |
-| [`Infrastructure`](src/Ledger/Mizan.Ledger.Infrastructure) | Token'ların anahtarı, parola özetleri ve outbox'ı işleyen arka plan işçisi |
+| [`Infrastructure`](src/Ledger/Mizan.Ledger.Infrastructure) | Token'ların anahtarı, parola özetleri ve RabbitMQ'ya giden yol |
 | [`Api`](src/Ledger/Mizan.Ledger.Api) | Endpoint'ler |
 
 Her istek aynı MediatR pipeline'ından geçiyor:
@@ -90,7 +97,7 @@ Bu yüzden bir handler'da yalnızca kendi işi var. Koda
 bir fikir.
 
 Neden böyle yapıldığı, başka hangi yolların olduğu ve seçilen yolun bedeli
-[on üç kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
+[on beş kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
 
 ## Şu anda ne yapıyor?
 
@@ -100,11 +107,11 @@ docker compose --profile monitoring up --build
 
 Bu komut Grafana'yı da başlatıyor: <http://localhost:3000>. Pano, ödemelerin ne kadar sürdüğünü, kaçının neden
 reddedildiğini ve haberlerin ne kadar geciktiğini gösteriyor. *How long a payment takes* grafiğindeki her nokta bir
-ödeme ve tıklayınca o ödemenin izini açıyor: alıcısına giden habere kadar, sorgu sorgu.
+ödeme ve tıklayınca o ödemenin izini açıyor: sorgu sorgu, servis servis, alıcısına giden habere kadar.
 
 ![6 ms süren bir ödemenin izi: sorguları ve alıcısına giden haber](docs/images/trace.png)
 
-Yedi alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
+On alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
 bölümü var. Ölçümler OpenTelemetry ile yapılıyor, yani Grafana'nın yerine başka herhangi bir ürün de geçebilir.
 
 ## Ne kadar yük kaldırıyor?
@@ -129,11 +136,11 @@ geri çevrilene kadar artarken pano böyle görünüyor:
 
 | Testler | Sayısı | Gerekenler |
 |---|---|---|
-| Birim testleri | 73 | hiçbir şey |
-| Servisleri ve katmanları birbirinden ayrı tutan mimari testleri | 18 | hiçbir şey |
+| Birim testleri | 78 | hiçbir şey |
+| Servisleri ve katmanları birbirinden ayrı tutan mimari testleri | 28 | hiçbir şey |
 | Gateway testleri | 10 | hiçbir şey |
-| Gerçek PostgreSQL ile entegrasyon testleri | 65 | Docker |
-| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 48 | Docker ve Java 21 |
+| Gerçek PostgreSQL ve RabbitMQ ile entegrasyon testleri | 105 | Docker |
+| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 49 | Docker ve Java 21 |
 
 İlk dördünü .NET 10 SDK ile şu komut çalıştırıyor:
 
@@ -142,8 +149,21 @@ dotnet test
 ```
 
 [Uçtan uca testler](e2e/README.md) (belgesi İngilizce) ekranları onaylanmış resimlerle karşılaştırıyor,
-erişilebilirliği denetliyor ve ödemenin tam ortasında bağlantıyı koparıyor. GitHub Actions her push'ta hepsini
-çalıştırıyor, yük testinin küçük bir sürümünü de.
+erişilebilirliği denetliyor ve ödemenin tam ortasında bağlantıyı koparıyor. Üç senaryo da panonun ve alarmların gerçekten
+ölçülen bir şeye baktığını kontrol ediyor. GitHub Actions her push'ta hepsini çalıştırıyor, yük testinin küçük bir
+sürümünü de.
+
+## Geliştirme
+
+Veritabanları ve RabbitMQ konteynerlerde kalırken servisleri editörünüzde çalıştırıp istediğiniz satırda
+durdurabilirsiniz:
+
+```bash
+docker compose up --detach ledger-db notifications-db broker
+```
+
+Ardından `Mizan.Ledger.Api`, `Mizan.Notifications` ve `Mizan.Gateway` projelerini F5 ile ya da `dotnet run` komutuyla
+başlatın. Uygulama yine <http://localhost:8080> adresinde.
 
 ## Eksikler
 
