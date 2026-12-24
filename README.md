@@ -1,1 +1,109 @@
-# mizan
+# Mizan
+
+[Türkçe](README.tr.md)
+
+Mizan is a digital wallet that keeps its books the way a bank does. People open wallets in different
+currencies, add money and pay each other. Every payment is booked twice, once for the sender and once for the
+recipient, in a ledger that nobody can change afterwards.
+
+The name is Turkish for *trial balance*: the calculation with which accountants prove that no money is
+missing.
+
+![A wallet with its balance, its statement and a payment that is about to be sent](docs/images/wallet-en.png)
+
+It is built with .NET 10, PostgreSQL, Dapper, MediatR and FluentValidation. The end-to-end tests are written in
+Java, with Selenium, Cucumber, TestNG and Allure.
+
+## Try it
+
+All you need is Docker.
+
+```bash
+docker compose up --build
+```
+
+Open <http://localhost:8080> in two tabs and create an account in each. Every tab has its own customer, so you
+can send money from one to the other. The interface starts in Turkish. The switch to English is at the top.
+
+- For the back office, sign in as `operator@mizan.local` with the password `operator-password`.
+- The API is documented at <http://localhost:8080/docs>.
+
+## What could go wrong
+
+| What could go wrong | Why it does not | Proof |
+|---|---|---|
+| Two payments spend the same money at the same moment | Both wallets are locked from the moment the balance is read until the money has moved | [`ConcurrencyTests`](tests/Mizan.IntegrationTests/Api/ConcurrencyTests.cs) |
+| Two people pay each other, and both payments wait for each other forever | Wallets are always locked in the same order | [`ConcurrencyTests`](tests/Mizan.IntegrationTests/Api/ConcurrencyTests.cs) |
+| The connection breaks and the customer pays again | The idempotency key is saved together with the payment, so the second attempt only gets the answer of the first | [`ConcurrencyTests`](tests/Mizan.IntegrationTests/Api/ConcurrencyTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
+| A bug books only half of a payment | PostgreSQL adds up the entries at every commit, and refuses if the sum is not zero | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
+| Somebody rewrites history with SQL | Triggers refuse to change or delete anything in the ledger | [`LedgerRulesTests`](tests/Mizan.IntegrationTests/Database/LedgerRulesTests.cs) |
+| The application crashes before the recipient is told | The news is saved together with the payment. A worker delivers it, and tries again if that fails | [`OutboxTests`](tests/Mizan.IntegrationTests/Outbox/OutboxTests.cs) |
+
+And if something does go wrong one day, it will not go unnoticed. The back office adds up the whole ledger and
+compares it with every balance:
+
+![The back office with the trial balance and the transactions of one wallet](docs/images/back-office-en.png)
+
+## How it is built
+
+An arrow means "depends on". The rules about money are at the end of all arrows, and know nothing about
+databases or HTTP.
+
+```mermaid
+flowchart LR
+    Api --> Infrastructure --> Application
+    Api --> Persistence --> Application
+    Application --> Domain --> SharedKernel
+```
+
+| Project | What is in it |
+|---|---|
+| [`Mizan.SharedKernel`](src/Mizan.SharedKernel) | Results, errors and domain events |
+| [`Mizan.Domain`](src/Mizan.Domain) | The rules: when a transfer is allowed, and which entries it writes |
+| [`Mizan.Application`](src/Mizan.Application) | A folder for every use case, with its command or query, its validator and its handler |
+| [`Mizan.Persistence`](src/Mizan.Persistence) | The data access layer: repositories, transactions, migrations, and a `.sql` file for every statement |
+| [`Mizan.Infrastructure`](src/Mizan.Infrastructure) | Tokens, password hashing and the worker behind the outbox |
+| [`Mizan.Api`](src/Mizan.Api) | The endpoints, and the web interface in plain JavaScript |
+
+Every use case runs through the same MediatR pipeline:
+
+```mermaid
+flowchart LR
+    Logging --> Validation --> Transaction --> Idempotency --> Handler
+```
+
+So a handler contains its use case and nothing else. A good place to start reading is
+[`TransferMoneyHandler`](src/Mizan.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
+
+Why it is built like this, what the alternatives were and what it costs is written down in
+[ten short records](docs/adr/README.md).
+
+## Tests
+
+| Tests | How many | They need |
+|---|---|---|
+| Unit tests | 69 | nothing |
+| Architecture tests, which keep the layers apart | 14 | nothing |
+| Integration tests with a real PostgreSQL | 52 | Docker |
+| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 46 | Docker and Java 21 |
+
+With the .NET 10 SDK, this runs the first three:
+
+```bash
+dotnet test
+```
+
+[The end-to-end tests](e2e/README.md) also compare screens with approved pictures, check their accessibility, and
+cut the connection in the middle of a payment. GitHub Actions runs everything on every push.
+
+## What is missing
+
+- Money is added with a click. In real life, a payment provider would report that it has arrived.
+- Money cannot be withdrawn.
+- Idempotency keys are never deleted. A nightly job should remove the old ones.
+- The access token is kept in the browser tab for an hour. An `HttpOnly` cookie would be out of reach for
+  injected scripts. Until then, a strict content security policy keeps such scripts from running.
+
+## Licence
+
+[MIT](LICENSE)
