@@ -1,0 +1,65 @@
+# The application on http://localhost:8080:
+#   docker compose up --build
+#
+# The same with a Selenium Grid next to it, for the tests in e2e:
+#   docker compose --profile grid up --build
+#
+# This is for demonstrations and tests on one computer. The passwords in it protect nothing, which is why
+# all ports are only open to this computer.
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mizan
+      POSTGRES_PASSWORD: mizan
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because the server that only sets up a new database does not listen there.
+      test: ["CMD", "pg_isready", "--host=localhost", "--username=mizan"]
+      interval: 1s
+      retries: 60
+
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Mizan: Host=db;Database=mizan;Username=mizan;Password=mizan
+      # In the tests, hundreds of customers sign in from the same address.
+      RateLimiting__AuthRequestsPerMinute: 1000
+    depends_on:
+      db:
+        condition: service_healthy
+
+  selenium-hub:
+    image: selenium/hub:4.55.0-20261212
+    profiles: [grid]
+    ports:
+      - "127.0.0.1:4444:4444"
+
+  chrome: &node
+    image: selenium/node-chrome:4.55.0-20261212
+    profiles: [grid]
+    shm_size: 2gb
+    environment:
+      SE_EVENT_BUS_HOST: selenium-hub
+      # Where the tests reach the Grid. Without it, they cannot open the WebSocket that BiDi needs.
+      SE_NODE_GRID_URL: http://localhost:4444
+      # Seconds until a browser is closed that nobody uses any more, because a run was interrupted.
+      SE_NODE_SESSION_TIMEOUT: 60
+      # A scenario opens up to three browsers. If the Grid ran out of them, scenarios would wait for each
+      # other forever, so this has to be at least three times the number of threads in e2e/pom.xml.
+      SE_NODE_MAX_SESSIONS: 12
+      SE_NODE_OVERRIDE_MAX_SESSIONS: true
+    depends_on:
+      - selenium-hub
+
+  firefox:
+    <<: *node
+    image: selenium/node-firefox:4.55.0-20261212
+
+volumes:
+  db:
