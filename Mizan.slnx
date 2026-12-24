@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Mizan.Application/Mizan.Application.csproj" />
     <Project Path="src/Mizan.Domain/Mizan.Domain.csproj" />
+    <Project Path="src/Mizan.Persistence/Mizan.Persistence.csproj" />
     <Project Path="src/Mizan.SharedKernel/Mizan.SharedKernel.csproj" />
   </Folder>
   <Folder Name="/tests/">

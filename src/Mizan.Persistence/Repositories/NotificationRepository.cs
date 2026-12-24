@@ -1,0 +1,28 @@
+using Mizan.Application.Notifications;
+using Mizan.Application.Notifications.GetNotifications;
+
+namespace Mizan.Persistence.Repositories;
+
+internal sealed class NotificationRepository(DbSession session) : INotificationRepository
+{
+    public Task NotifyOwnerAsync(
+        Guid walletId, Announcement announcement, CancellationToken cancellationToken) =>
+        session.ExecuteAsync(
+            Sql.Notifications.InsertForOwner,
+            new
+            {
+                WalletId = walletId,
+                announcement.EventId,
+                Kind = announcement.Kind.ToString(),
+                announcement.Amount.Amount,
+                Currency = announcement.Amount.Currency.Code,
+                announcement.Counterparty,
+                announcement.OccurredAt,
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyList<NotificationItem>> GetLatestAsync(
+        Guid userId, int limit, CancellationToken cancellationToken) =>
+        session.QueryAsync<NotificationItem>(
+            Sql.Notifications.GetLatest, new { UserId = userId, Limit = limit }, cancellationToken);
+}
