@@ -165,7 +165,7 @@ The databases and the broker can stay in containers while the services run in yo
 line:
 
 ```bash
-docker compose up --detach ledger-db notifications-db risk-db broker
+docker compose up --wait ledger-db notifications-db risk-db broker
 ```
 
 Then start `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk` and `Mizan.Gateway`, each with F5 or with

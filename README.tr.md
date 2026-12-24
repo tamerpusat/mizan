@@ -165,7 +165,7 @@ Veritabanları ve RabbitMQ konteynerlerde kalırken servisleri editörünüzde �
 durdurabilirsiniz:
 
 ```bash
-docker compose up --detach ledger-db notifications-db risk-db broker
+docker compose up --wait ledger-db notifications-db risk-db broker
 ```
 
 Ardından `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk` ve `Mizan.Gateway` projelerini F5 ile ya da `dotnet run`
