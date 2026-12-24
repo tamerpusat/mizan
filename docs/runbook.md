@@ -35,7 +35,7 @@ One payment in twenty takes longer than half a second.
 ## RequestsAreTurnedAway
 
 For three minutes now, a service has answered more than one request in a hundred with 503. Each of its instances
-works on 20 requests at once and lets 200 wait. Whoever comes then is turned away at once and asked to come back in
+works on 20 requests at once and lets 500 wait. Whoever comes then is turned away at once and asked to come back in
 a second. That protects the others: they are served, and the instance does not collapse.
 
 1. Look at *How long a payment takes* and *Time per statement*. If they went up first, something has become slow,

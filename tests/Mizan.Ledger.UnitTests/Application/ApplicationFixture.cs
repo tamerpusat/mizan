@@ -91,6 +91,8 @@ internal sealed class ApplicationFixture : IDisposable
             TestData.Lira(balance),
             TestData.Lira(Wallet.DefaultDailyTransferLimit),
             status,
+            frozenForCase: null,
+            riskRequestedAt: null,
             TestData.Now);
 
         Wallets.GetForUpdateAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([wallet]);

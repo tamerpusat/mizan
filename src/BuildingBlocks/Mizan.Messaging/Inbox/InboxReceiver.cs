@@ -17,7 +17,13 @@ internal sealed partial class InboxReceiver(
     /// <summary>How many messages the broker delivers before it waits to hear that they have arrived.</summary>
     private const ushort MostUnconfirmed = 200;
 
-    private static readonly TimeSpan Pause = TimeSpan.FromSeconds(1);
+    /// <summary>
+    /// How long the first message waits for others. The more of them share a transaction, the less each of them costs,
+    /// for the service that stores them as well as for its database.
+    /// </summary>
+    private static readonly TimeSpan PauseForOthers = TimeSpan.FromMilliseconds(20);
+
+    private static readonly TimeSpan PauseAfterFailure = TimeSpan.FromSeconds(1);
 
     protected override async Task WorkAsync(CancellationToken stoppingToken)
     {
@@ -41,6 +47,8 @@ internal sealed partial class InboxReceiver(
         {
             while (await deliveries.Reader.WaitToReadAsync(stoppingToken))
             {
+                await Task.Delay(PauseForOthers, stoppingToken);
+
                 var batch = new List<Delivery>();
                 while (deliveries.Reader.TryRead(out var delivery))
                 {
@@ -99,7 +107,7 @@ internal sealed partial class InboxReceiver(
 #pragma warning restore CA1031
             {
                 LogCannotStore(exception, messages.Length);
-                await Task.Delay(Pause, cancellationToken);
+                await Task.Delay(PauseAfterFailure, cancellationToken);
             }
         }
     }

@@ -34,8 +34,8 @@ token without asking anybody, but it cannot issue one.
 
 ## Consequences
 
-- Every request makes one more stop. With a hundred payments per second, 95 % of them were done within 10 ms instead
-  of 8, on the same computer as in [record 12](0012-load-test.md).
+- Every request makes one more stop. All processors together need about a sixth more time for a payment and what
+  belongs to it. [Record 12](0012-load-test.md) has the figures.
 - Without the gateway, nothing works. It keeps nothing in memory that would be missed, so any number of them can run.
 - To the services it makes no difference who issues the tokens. When a product such as Keycloak takes over, they get
   another address for the keys.

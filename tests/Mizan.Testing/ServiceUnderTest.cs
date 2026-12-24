@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Mizan.Messaging;
 
 namespace Mizan.Testing;
 
@@ -44,14 +43,10 @@ public abstract class ServiceUnderTest<TEntryPoint>(
         return client;
     }
 
-    /// <summary>Puts a message into the queue of the service, addressed as another service would do it.</summary>
     public Task ReceiveAsync(string messageName, string body) => ReceiveAsync(messageName, body, DateTimeOffset.UtcNow);
 
-    public Task ReceiveAsync(string messageName, string body, DateTimeOffset occurredAt)
-    {
-        var message = new Message(Guid.CreateVersion7(), messageName, body, occurredAt, TraceParent: null);
-        return Broker.PutAsync(name, Envelope.Address(message, "test"), body);
-    }
+    public Task ReceiveAsync(string messageName, string body, DateTimeOffset occurredAt) =>
+        Broker.DeliverAsync(name, messageName, body, occurredAt);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

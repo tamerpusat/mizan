@@ -14,7 +14,7 @@ public sealed class LayerTests
     /// <summary>What comes with .NET, except for the ways to a database.</summary>
     private const string DotNet = @"System(?!\.Data)|Microsoft\.CodeAnalysis|Microsoft\.Extensions\.DependencyInjection";
 
-    public static TheoryData<string> Services => ["Ledger", "Notifications"];
+    public static TheoryData<string> Services => ["Ledger", "Notifications", "Risk"];
 
     [Theory]
     [MemberData(nameof(Services))]

@@ -5,6 +5,7 @@ using FluentValidation;
 using Mizan.Gateway;
 using Mizan.Ledger.Domain.Transactions;
 using Mizan.Notifications.Domain;
+using Mizan.Risk.Domain.Rules;
 
 namespace Mizan.ArchitectureTests;
 
@@ -39,6 +40,7 @@ public sealed partial class TranslationTests
             .. ErrorCodes().Concat(ValidationCodes()).Concat(Find(CodePattern())).Select(code => $"error.{code}"),
             $"error.{ServiceUnavailable.Code}",
             .. Enum.GetNames<NotificationKind>().Select(kind => $"notification.{kind}"),
+            .. Enum.GetNames<Pattern>().Select(pattern => $"pattern.{pattern}"),
             .. Enum.GetNames<TransactionType>().Select(type => $"transaction.{type}"),
             .. Currency.Supported.Select(currency => $"currency.{currency.Code}"),
             .. Find(KeyPattern()),

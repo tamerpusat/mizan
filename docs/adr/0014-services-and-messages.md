@@ -2,15 +2,16 @@
 
 ## Context
 
-Telling people about a payment is a different trade from booking it. It changes for other reasons, it may come a moment
-later, and it must never be able to stop a payment. More of that kind is to come, such as looking for suspicious
-payments. As long as all of it is in one application, one mistake in any of it can take the ledger down.
+Telling people about a payment is a different trade from booking it, and so is looking for suspicious ones. They change
+for other reasons, they may come a moment later, and they must never be able to stop a payment. As long as all of it is
+in one application, one mistake in any of it can take the ledger down.
 
 ## Decision
 
-**A service for each trade, with a database of its own.** Notifications are the first. The ledger stays in one piece,
-because everything in it has to be true at the same moment: balances, entries, limits and idempotency keys share one
-transaction. What is allowed to be true a moment later may live somewhere else.
+**A service for each trade, with a database of its own.** So far, these are the notifications and the search for
+[suspicious wallets](0016-suspicious-wallets.md). The ledger stays in one piece, because everything in it has to be true at
+the same moment: balances, entries, limits and idempotency keys share one transaction. What is allowed to be true a
+moment later may live somewhere else.
 
 **The ledger says what has happened, and does not know who listens.** It sends events such as
 `ledger.events.money-transferred.v1`. [RabbitMQ](https://www.rabbitmq.com) keeps them until the listeners have them.
@@ -65,3 +66,5 @@ registers its handlers, and does not have to know about any of it.
 - There is one more system to run, and there are more places where a message can be stuck. An alert watches each of
   them, and the [runbook](../runbook.md) says what to do.
 - For a moment, the notification of a payment may be missing while the balance has already changed.
+- Every payment needs more processor time, because more processes touch it. [Record 12](0012-load-test.md) says how much.
+  In return, each of them can have as much of it as it is worth: when time is short, payments go first, and the news waits.

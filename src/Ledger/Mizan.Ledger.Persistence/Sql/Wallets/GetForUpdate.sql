@@ -8,6 +8,8 @@ SELECT wallet.id,
        wallet.balance,
        wallet.daily_transfer_limit,
        wallet.status,
+       wallet.frozen_for_case,
+       wallet.risk_requested_at,
        wallet.opened_at
 FROM accounts AS wallet
 JOIN users AS owner ON owner.id = wallet.owner_id

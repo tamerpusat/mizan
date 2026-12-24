@@ -28,6 +28,8 @@ internal static class TestData
             Money.Of(balance, currency),
             Money.Of(dailyLimit, currency),
             status,
+            frozenForCase: null,
+            riskRequestedAt: null,
             Now);
     }
 

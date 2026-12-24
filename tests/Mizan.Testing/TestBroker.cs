@@ -1,4 +1,5 @@
 using System.Text;
+using Mizan.Messaging;
 using RabbitMQ.Client;
 
 namespace Mizan.Testing;
@@ -9,6 +10,13 @@ public sealed record TestBroker(string Host, int Port, string VirtualHost)
 
     /// <summary>For one of the users in ops/rabbitmq/definitions.json.</summary>
     public string ConnectionStringFor(string user) => $"amqp://{user}:{user}@{Host}:{Port}/{VirtualHost}";
+
+    /// <summary>Puts a message into the queue of a service, addressed as another service would do it.</summary>
+    public Task DeliverAsync(string service, string messageName, string body, DateTimeOffset occurredAt)
+    {
+        var message = new Message(Guid.CreateVersion7(), messageName, body, occurredAt, TraceParent: null);
+        return PutAsync(service, Envelope.Address(message, "test"), body);
+    }
 
     /// <summary>Puts something into a queue, whether it makes sense or not.</summary>
     public Task PutAsync(string queue, BasicProperties properties, string body) => InChannelAsync(async channel =>

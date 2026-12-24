@@ -41,6 +41,12 @@
         <groupId>io.gatling</groupId>
         <artifactId>gatling-maven-plugin</artifactId>
         <version>4.23.0</version>
+        <configuration>
+          <jvmArgs>
+            <!-- To compile more thoroughly would take a whole processor away from the application, just when the load begins. -->
+            <jvmArg>-XX:TieredStopAtLevel=1</jvmArg>
+          </jvmArgs>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>com.diffplug.spotless</groupId>

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "0193f000-0000-7000-8000-000000000001",
+    "walletNumber": "MZ00000000000001",
+    "ownerName": "Can Demir",
+    "currency": "TRY",
+    "pattern": "PassThrough",
+    "isUrgent": true,
+    "received": 15000,
+    "sent": 14900,
+    "count": null,
+    "openedAt": "2030-12-31T09:00:00Z"
+  },
+  {
+    "id": "0193f000-0000-7000-8000-000000000002",
+    "walletNumber": "MZ00000000000002",
+    "ownerName": "Elif Kaya",
+    "currency": "TRY",
+    "pattern": "ManySenders",
+    "isUrgent": false,
+    "received": 12400,
+    "sent": null,
+    "count": 31,
+    "openedAt": "2030-12-31T09:00:00Z"
+  }
+]

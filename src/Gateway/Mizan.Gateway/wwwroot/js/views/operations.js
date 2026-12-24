@@ -5,19 +5,25 @@ import { formatAmount, formatMoment, formatMoney, formatTime, formatWalletNumber
 import { t } from '../i18n.js';
 import { amountCell, columns, page, sheet, stamp } from '../layout.js';
 import { autoRefresh } from '../refresh.js';
+import { casesSection } from './cases.js';
 
 /** The back office: proof that the books balance, and the tools to put a mistake right. */
 export function operationsView() {
   const trialBalance = trialBalanceSection();
   const dialog = reversalDialog(async () => { await Promise.all([trialBalance.refresh(), transactions.refresh()]); });
   const transactions = transactionSection(dialog.open);
+  const cases = casesSection();
 
   trialBalance.refresh();
   transactions.refresh();
   return {
     title: t('operations.title'),
-    element: page(transactions.notice, trialBalance.element, transactions.element, freezeForm(), dialog.element),
-    stop: transactions.stop,
+    element: page(
+      transactions.notice, trialBalance.element, cases.element, transactions.element, freezeForm(), dialog.element),
+    stop() {
+      transactions.stop();
+      cases.stop();
+    },
   };
 }
 

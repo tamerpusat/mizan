@@ -51,6 +51,8 @@ tests:
         values: 5x80
       - series: mizan_outbox_waiting{service_name="notifications"}
         values: 0x80
+      - series: mizan_outbox_waiting{service_name="risk"}
+        values: 0x80
       - series: db_client_connection_count{service_name="ledger", service_instance_id="a", db_client_connection_state="used"}
         values: 85x80
       - series: db_client_connection_count{service_name="ledger", service_instance_id="a", db_client_connection_state="idle"}
@@ -79,6 +81,8 @@ tests:
       - series: mizan_outbox_waiting{service_name="ledger"}
         values: 0x80
       - series: mizan_outbox_waiting{service_name="notifications"}
+        values: 0x80
+      - series: mizan_outbox_waiting{service_name="risk"}
         values: 0x80
       - series: mizan_outbox_oldest_seconds{service_name="ledger"}
         values: 0x80
@@ -246,6 +250,8 @@ tests:
         values: 0x8
       - series: mizan_outbox_waiting{service_name="notifications"}
         values: 0x24
+      - series: mizan_outbox_waiting{service_name="risk"}
+        values: 0x24
       - series: dotnet_process_cpu_time_seconds_total{service_name="gateway"}
         values: 0+1x40
     alert_rule_test:
@@ -264,5 +270,7 @@ tests:
             exp_annotations: { summary: "No instance of the service ledger reports anything", runbook_url: *silent }
           - exp_labels: { severity: critical, service_name: notifications }
             exp_annotations: { summary: "No instance of the service notifications reports anything", runbook_url: *silent }
+          - exp_labels: { severity: critical, service_name: risk }
+            exp_annotations: { summary: "No instance of the service risk reports anything", runbook_url: *silent }
           - exp_labels: { severity: critical, service_name: gateway }
             exp_annotations: { summary: "No instance of the service gateway reports anything", runbook_url: *silent }

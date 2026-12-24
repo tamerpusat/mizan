@@ -19,6 +19,9 @@
   <Folder Name="/src/Notifications/">
     <Project Path="src/Notifications/Mizan.Notifications/Mizan.Notifications.csproj" />
   </Folder>
+  <Folder Name="/src/Risk/">
+    <Project Path="src/Risk/Mizan.Risk/Mizan.Risk.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mizan.ArchitectureTests/Mizan.ArchitectureTests.csproj" />
     <Project Path="tests/Mizan.BuildingBlocks.Tests/Mizan.BuildingBlocks.Tests.csproj" />
@@ -26,6 +29,7 @@
     <Project Path="tests/Mizan.Ledger.IntegrationTests/Mizan.Ledger.IntegrationTests.csproj" />
     <Project Path="tests/Mizan.Ledger.UnitTests/Mizan.Ledger.UnitTests.csproj" />
     <Project Path="tests/Mizan.Notifications.Tests/Mizan.Notifications.Tests.csproj" />
+    <Project Path="tests/Mizan.Risk.Tests/Mizan.Risk.Tests.csproj" />
     <Project Path="tests/Mizan.Testing/Mizan.Testing.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,95 @@
+{
+  "consumer": {
+    "name": "ledger"
+  },
+  "interactions": [
+    {
+      "contents": {
+        "content": {
+          "caseId": "ca5e0000-0000-4000-8000-000000000005",
+          "walletId": "ca700000-0000-4000-8000-000000000003"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a wallet that can be used again",
+      "matchingRules": {
+        "body": {
+          "$.caseId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.walletId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.commands.unfreeze-wallet.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "caseId": "ca5e0000-0000-4000-8000-000000000005",
+          "walletId": "ca700000-0000-4000-8000-000000000003"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a wallet that has to be frozen",
+      "matchingRules": {
+        "body": {
+          "$.caseId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.walletId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.commands.freeze-wallet.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pactRust": {
+      "ffi": "0.5.13",
+      "models": "1.3.18"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "risk"
+  }
+}

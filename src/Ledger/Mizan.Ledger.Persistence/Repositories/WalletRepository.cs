@@ -44,7 +44,14 @@ internal sealed class WalletRepository(DbSession session, EventPublisher events)
     {
         session.Enqueue(
             Sql.Wallets.Update,
-            new { wallet.Id, Balance = wallet.Balance.Amount, Status = wallet.Status.ToString() });
+            new
+            {
+                wallet.Id,
+                Balance = wallet.Balance.Amount,
+                Status = wallet.Status.ToString(),
+                wallet.FrozenForCase,
+                wallet.RiskRequestedAt,
+            });
         events.Publish(wallet);
         return Task.CompletedTask;
     }
@@ -58,6 +65,8 @@ internal sealed class WalletRepository(DbSession session, EventPublisher events)
         decimal Balance,
         decimal DailyTransferLimit,
         WalletStatus Status,
+        Guid? FrozenForCase,
+        DateTimeOffset? RiskRequestedAt,
         DateTimeOffset OpenedAt)
     {
         public Wallet ToWallet()
@@ -70,6 +79,8 @@ internal sealed class WalletRepository(DbSession session, EventPublisher events)
                 Money.Of(Balance, currency),
                 Money.Of(DailyTransferLimit, currency),
                 Status,
+                FrozenForCase,
+                RiskRequestedAt,
                 OpenedAt);
         }
     }

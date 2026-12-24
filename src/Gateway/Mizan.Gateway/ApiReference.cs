@@ -11,5 +11,6 @@ internal static class ApiReference
         app.MapScalarApiReference(Path, options => options
             .WithTitle("Mizan")
             .AddDocument("ledger", "Ledger", "/openapi/ledger.json")
-            .AddDocument("notifications", "Notifications", "/openapi/notifications.json"));
+            .AddDocument("notifications", "Notifications", "/openapi/notifications.json")
+            .AddDocument("risk", "Risk", "/openapi/risk.json"));
 }

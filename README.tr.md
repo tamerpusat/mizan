@@ -40,12 +40,13 @@ geçiyor.
 | Uygulama, alıcıya haber veremeden çöker | Haber ödemeyle birlikte kaydediliyor ve yerine ulaşana kadar iletiliyor. İki kez gelirse alan servis bunu fark ediyor | [`OutboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/OutboxTests.cs), [`InboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/InboxTests.cs) |
 | Bir servis, veritabanı ya da mesaj kuyruğu devre dışı kalır | Ödemeler devam ediyor, diğerlerinin kaçırdığı her şey onları bekliyor | [`DeliveryTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/DeliveryTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
 | Bir servis bir mesajı değiştirir, diğeri artık okuyamaz | Her servis neye ihtiyacı olduğunu yazıyor, diğerleri de gerçekten gönderdikleriyle karşılaştırıyor | [`ContractTests`](tests/Mizan.Ledger.IntegrationTests/Api/ContractTests.cs), [`contracts`](contracts) |
+| Biri, çalıntı paranın izini kaybettirmek için bir cüzdan kullanır | Bir servis her ödemede şüpheli kalıplar arıyor. Acil durumda cüzdan hemen donduruluyor, kararı bir operatör veriyor | [`FindingCasesTests`](tests/Mizan.Risk.Tests/Cases/FindingCasesTests.cs), [`risk.feature`](e2e/src/test/resources/features/risk.feature) |
 | Herkes aynı anda ödeme yapar ve kimse yanıt alamaz | Uygulama yalnızca kısa sürede bitirebileceği kadar işi alıyor, diğerlerine hemen "bir saniye sonra yeniden dene" diyor | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [yük testi](load/README.md) |
 
 Bir gün yine de bir şey ters giderse gözden kaçmaz. Yönetim ekranı bütün defteri toplayıp her bakiyeyle
 karşılaştırıyor:
 
-![Mizanı ve bir cüzdanın işlemlerini gösteren yönetim ekranı](docs/images/back-office-tr.png)
+![Mizanı, şüpheli bir cüzdanı ve başka bir cüzdanın işlemlerini gösteren yönetim ekranı](docs/images/back-office-tr.png)
 
 ## Mimari
 
@@ -57,7 +58,10 @@ flowchart LR
     Tarayıcı --> Gateway
     Gateway --> Ledger --> ledgerdb[(PostgreSQL)]
     Gateway --> Notifications --> notificationsdb[(PostgreSQL)]
+    Gateway --> Risk --> riskdb[(PostgreSQL)]
     Ledger -. "para gönderildi" .-> RabbitMQ -.-> Notifications
+    RabbitMQ -.-> Risk
+    Risk -. "bu cüzdanı dondur" .-> RabbitMQ -.-> Ledger
 ```
 
 | Klasör | İçinde ne var? |
@@ -65,6 +69,7 @@ flowchart LR
 | [`Gateway`](src/Gateway) | Sade JavaScript ile yazılmış web arayüzü ve servislere giden yol |
 | [`Ledger`](src/Ledger) | Defteri tutan servis: müşteriler, cüzdanlar, ödemeler |
 | [`Notifications`](src/Notifications) | Müşterilere paralarına ne olduğunu haber veren servis |
+| [`Risk`](src/Risk) | Şüpheli cüzdanları arayan servis |
 | [`BuildingBlocks`](src/BuildingBlocks) | Her servisin ihtiyaç duyduğu ve iki kez yazılmaması gereken her şey: kullanım senaryolarını saran pipeline, transaction yönetimi, migration'lar, mesajlaşma, token'lar, ölçümler |
 
 Ledger katmanlardan oluşuyor, her katman ayrı bir proje. Oklar "şuna bağımlı" anlamına geliyor. Para kuralları bütün
@@ -97,7 +102,7 @@ Bu yüzden bir handler'da yalnızca kendi işi var. Koda
 bir fikir.
 
 Neden böyle yapıldığı, başka hangi yolların olduğu ve seçilen yolun bedeli
-[on beş kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
+[on altı kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
 
 ## Şu anda ne yapıyor?
 
@@ -109,7 +114,7 @@ Bu komut Grafana'yı da başlatıyor: <http://localhost:3000>. Pano, ödemelerin
 reddedildiğini ve haberlerin ne kadar geciktiğini gösteriyor. *How long a payment takes* grafiğindeki her nokta bir
 ödeme ve tıklayınca o ödemenin izini açıyor: sorgu sorgu, servis servis, alıcısına giden habere kadar.
 
-![6 ms süren bir ödemenin izi: sorguları ve alıcısına giden haber](docs/images/trace.png)
+![4 ms içinde yanıtlanan bir ödemenin izi. Alıcısına giden haber ve şüphe taraması 10 ms sonunda bitiyor](docs/images/trace.png)
 
 On alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
 bölümü var. Ölçümler OpenTelemetry ile yapılıyor, yani Grafana'nın yerine başka herhangi bir ürün de geçebilir.
@@ -122,25 +127,26 @@ tek tek kontrol ediyor. İlk sürüm bu testten sağ çıkamadı. Neyin yanlış
 
 | | İlk sürüm | Şimdi |
 |---|---|---|
-| Bir şeyler aksayana kadar saniyedeki ödeme sayısı | 180 | 400 |
-| Saniyede 100 ödemede, ödemelerin %95'inin bittiği süre | 17 ms | 8 ms |
-| Saniyede 600 ödeme gelirse | Herkes on saniyeden uzun bekliyor | Yanıtların %95'i 0,25 saniyede geliyor. Fazla gelenlerden hemen, bir saniye sonra yeniden denemeleri isteniyor |
-| On saniyede 300 kişi kaydolursa | Diğerlerinin ödemeleri beş saniye sürüyor | Diğerlerinin ödemeleri 13 ms sürüyor |
+| Hiçbir şey aksamadan saniyedeki ödeme sayısı | 180 | 300 |
+| Saniyede 100 ödemede, ödemelerin %95'inin bittiği süre | 19 ms | 9 ms |
+| Saniyede 600 ödeme gelirse | Herkes on saniyeden uzun bekliyor | Ödemelerin %95'i 0,7 saniyede bitiyor. Fazla gelenlerden hemen, bir saniye sonra yeniden denemeleri isteniyor |
+| On saniyede 300 kişi kaydolursa | Diğerlerinin ödemeleri beş saniye sürüyor | Diğerlerinin ödemeleri 12 ms sürüyor |
 
-Bütün iş dört işlemci çekirdeğine düştü: uygulama, PostgreSQL, Grafana ve yük testinin kendisi. Yük, bazı istekler
-geri çevrilene kadar artarken pano böyle görünüyor:
+Bütün iş dört işlemci çekirdeğine düştü: servislerin hepsi, veritabanları, RabbitMQ, Grafana ve yük testinin kendisi.
+İlk sürüm tek bir uygulamaydı. Şimdi dört uygulama var ve biri şüpheli cüzdanları arıyor. Bunun neye mal olduğu da aynı
+kayıtta yazılı. Yük, bazı istekler geri çevrilene kadar artarken pano böyle görünüyor:
 
-![Saniyede 442 ödemede pano: ödemelerin %95'i 88 ms'den kısa sürüyor](docs/images/dashboard.png)
+![Saniyede 325 ödemede pano: ödemelerin %95'i 61 ms'den kısa sürüyor, bildirimler sıraya girmeye başlıyor](docs/images/dashboard.png)
 
 ## Testler
 
 | Testler | Sayısı | Gerekenler |
 |---|---|---|
-| Birim testleri | 78 | hiçbir şey |
-| Servisleri ve katmanları birbirinden ayrı tutan mimari testleri | 28 | hiçbir şey |
+| Birim testleri | 101 | hiçbir şey |
+| Servisleri ve katmanları birbirinden ayrı tutan mimari testleri | 33 | hiçbir şey |
 | Gateway testleri | 10 | hiçbir şey |
-| Gerçek PostgreSQL ve RabbitMQ ile entegrasyon testleri | 105 | Docker |
-| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 49 | Docker ve Java 21 |
+| Gerçek PostgreSQL ve RabbitMQ ile entegrasyon testleri | 131 | Docker |
+| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 53 | Docker ve Java 21 |
 
 İlk dördünü .NET 10 SDK ile şu komut çalıştırıyor:
 
@@ -159,11 +165,11 @@ Veritabanları ve RabbitMQ konteynerlerde kalırken servisleri editörünüzde �
 durdurabilirsiniz:
 
 ```bash
-docker compose up --detach ledger-db notifications-db broker
+docker compose up --detach ledger-db notifications-db risk-db broker
 ```
 
-Ardından `Mizan.Ledger.Api`, `Mizan.Notifications` ve `Mizan.Gateway` projelerini F5 ile ya da `dotnet run` komutuyla
-başlatın. Uygulama yine <http://localhost:8080> adresinde.
+Ardından `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk` ve `Mizan.Gateway` projelerini F5 ile ya da `dotnet run`
+komutuyla başlatın. Uygulama yine <http://localhost:8080> adresinde.
 
 ## Eksikler
 

@@ -587,8 +587,29 @@ tfoot .number {
   padding-top: 1rem;
 }
 
+.cases,
 .transactions {
   margin-top: 1.5rem;
+}
+
+.cases {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.decision {
+  gap: 0.5rem;
+}
+
+.decision .actions {
+  flex-wrap: nowrap;
+}
+
+.decision .button {
+  font-size: 0.9375rem;
+  padding: 0.35rem 0.75rem;
+  white-space: nowrap;
 }
 
 /* From left to right, so that no button moves under the pointer when another one appears. */
@@ -675,6 +696,21 @@ dialog::backdrop {
 
   .statement .moment {
     white-space: normal;
+  }
+
+  /* Somebody has to decide about these, so the buttons must not hide at the end of a long line. */
+  .cases thead {
+    display: none;
+  }
+
+  .cases tr {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.9rem 0.65rem;
+  }
+
+  .cases td {
+    padding: 0;
   }
 
   .is-secondary {

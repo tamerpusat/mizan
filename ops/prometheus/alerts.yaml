@@ -106,6 +106,7 @@ groups:
           absent_over_time(dotnet_process_cpu_time_seconds_total{service_name="gateway"}[1m])
             or absent_over_time(mizan_outbox_waiting{service_name="ledger"}[1m])
             or absent_over_time(mizan_outbox_waiting{service_name="notifications"}[1m])
+            or absent_over_time(mizan_outbox_waiting{service_name="risk"}[1m])
         for: 1m
         labels:
           severity: critical

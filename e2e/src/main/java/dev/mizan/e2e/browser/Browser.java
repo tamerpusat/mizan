@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
 import lombok.Getter;
 import org.openqa.selenium.By;
 import org.openqa.selenium.OutputType;
@@ -146,10 +147,10 @@ public final class Browser implements AutoCloseable {
                 if (hasWaited && left.decrementAndGet() == 0) {
                     request.getIntercepts().forEach(network::removeIntercept);
                 }
-                network.provideResponse(new ProvideResponseParameters(
-                                request.getRequest().getRequestId())
-                        .statusCode(503)
-                        .headers(List.of(new Header("Retry-After", new BytesValue(BytesValue.Type.STRING, "1")))));
+                network.provideResponse(
+                        new ProvideResponseParameters(request.getRequest().getRequestId())
+                                .statusCode(503)
+                                .headers(List.of(header("Retry-After", "1"))));
             }
         });
         network.addIntercept(new AddInterceptParameters(InterceptPhase.BEFORE_REQUEST_SENT)
@@ -158,20 +159,38 @@ public final class Browser implements AutoCloseable {
 
     /** From now on, every request to this path fails as if the service behind it had died. The others go on. */
     public void cutOff(String path) {
-        var network = new Network(driver);
-        network.onBeforeRequestSent(request -> {
-            if (request.isBlocked()) {
-                var answer = new ProvideResponseParameters(request.getRequest().getRequestId());
-                network.provideResponse(answer.statusCode(502));
-            }
-        });
-        var intercept = network.addIntercept(new AddInterceptParameters(InterceptPhase.BEFORE_REQUEST_SENT)
-                .urlPattern(new UrlPattern().pathname(path)));
-        outages.put(path, () -> network.removeIntercept(intercept));
+        outages.put(path, answerInsteadOfServer(path, answer -> answer.statusCode(502)));
     }
 
     public void reconnect(String path) {
         outages.remove(path).run();
+    }
+
+    /** From now on, every request to this path gets the same answer, so that a picture of it is always the same. */
+    public void answerAlways(String path, String json) {
+        answerInsteadOfServer(
+                path,
+                answer -> answer.statusCode(200)
+                        .headers(List.of(header("Content-Type", "application/json")))
+                        .body(new BytesValue(BytesValue.Type.STRING, json)));
+    }
+
+    /** @return how to stop doing that */
+    private Runnable answerInsteadOfServer(String path, UnaryOperator<ProvideResponseParameters> answer) {
+        var network = new Network(driver);
+        network.onBeforeRequestSent(request -> {
+            if (request.isBlocked()) {
+                network.provideResponse(answer.apply(
+                        new ProvideResponseParameters(request.getRequest().getRequestId())));
+            }
+        });
+        var intercept = network.addIntercept(new AddInterceptParameters(InterceptPhase.BEFORE_REQUEST_SENT)
+                .urlPattern(new UrlPattern().pathname(path)));
+        return () -> network.removeIntercept(intercept);
+    }
+
+    private static Header header(String name, String value) {
+        return new Header(name, new BytesValue(BytesValue.Type.STRING, value));
     }
 
     /** What is on the screen at this moment. */

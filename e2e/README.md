@@ -82,7 +82,8 @@ fails when a step uses Selenium, when anything calls `Thread.sleep`, or when a v
 
 [screens.feature](src/test/resources/features/screens.feature) compares whole pages with pictures that somebody
 has approved, and audits them for accessibility (WCAG 2.2 AA, with axe-core). Whatever is different on every
-run, such as dates and wallet numbers, is replaced before the picture is taken.
+run, such as dates and wallet numbers, is replaced before the picture is taken. The suspicious wallets in the back office
+come from [a file](src/test/resources/answers/cases.json), or else those of all other scenarios would be in the picture.
 
 When a page is meant to look different, take new pictures, look at them, and commit them with the change:
 

@@ -40,12 +40,13 @@ can send money from one to the other. The interface starts in Turkish. The switc
 | The application crashes before the recipient is told | The news is saved together with the payment, and passed on until it has arrived. Whoever gets it twice notices | [`OutboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/OutboxTests.cs), [`InboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/InboxTests.cs) |
 | A service, its database or the message broker is away | Payments go on, and whatever the others have missed waits for them | [`DeliveryTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/DeliveryTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
 | One service changes a message, and another one can no longer read it | Every service writes down what it needs, and the others compare that with what they really send | [`ContractTests`](tests/Mizan.Ledger.IntegrationTests/Api/ContractTests.cs), [`contracts`](contracts) |
+| Somebody uses a wallet to hide where stolen money goes | A service looks at every payment for suspicious patterns. If it is urgent, the wallet is frozen at once, and an operator decides | [`FindingCasesTests`](tests/Mizan.Risk.Tests/Cases/FindingCasesTests.cs), [`risk.feature`](e2e/src/test/resources/features/risk.feature) |
 | Everybody pays at the same moment, and nobody gets an answer | An instance takes on only what it can finish soon, and asks the others at once to come back in a second | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [the load test](load/README.md) |
 
 And if something does go wrong one day, it will not go unnoticed. The back office adds up the whole ledger and
 compares it with every balance:
 
-![The back office with the trial balance and the transactions of one wallet](docs/images/back-office-en.png)
+![The back office with the trial balance, a suspicious wallet and the transactions of another one](docs/images/back-office-en.png)
 
 ## How it is built
 
@@ -57,7 +58,10 @@ flowchart LR
     Browser --> Gateway
     Gateway --> Ledger --> ledgerdb[(PostgreSQL)]
     Gateway --> Notifications --> notificationsdb[(PostgreSQL)]
+    Gateway --> Risk --> riskdb[(PostgreSQL)]
     Ledger -. "money transferred" .-> RabbitMQ -.-> Notifications
+    RabbitMQ -.-> Risk
+    Risk -. "freeze this wallet" .-> RabbitMQ -.-> Ledger
 ```
 
 | Folder | What is in it |
@@ -65,6 +69,7 @@ flowchart LR
 | [`Gateway`](src/Gateway) | The web interface in plain JavaScript, and the way to the services |
 | [`Ledger`](src/Ledger) | The service that keeps the books: customers, wallets and payments |
 | [`Notifications`](src/Notifications) | The service that tells customers what has happened to their money |
+| [`Risk`](src/Risk) | The service that looks for suspicious wallets |
 | [`BuildingBlocks`](src/BuildingBlocks) | What every service needs and nobody should write twice: the pipeline around the use cases, transactions, migrations, messages, tokens, measurements |
 
 The ledger consists of layers, each in a project of its own. An arrow means "depends on". The rules about money are at
@@ -96,7 +101,7 @@ So a handler contains its use case and nothing else. A good place to start readi
 [`TransferMoneyHandler`](src/Ledger/Mizan.Ledger.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
 
 Why it is built like this, what the alternatives were and what it costs is written down in
-[fifteen short records](docs/adr/README.md).
+[sixteen short records](docs/adr/README.md).
 
 ## What it is doing right now
 
@@ -108,7 +113,7 @@ This also starts Grafana on <http://localhost:3000>. The dashboard shows how lon
 refused and why, and how late the news about them arrives. Every dot in *How long a payment takes* is a payment,
 and leads to its trace: statement by statement and from service to service, up to the news for its recipient.
 
-![The trace of a payment that took 6 ms, with its statements and the news for its recipient](docs/images/trace.png)
+![The trace of a payment that was answered after 4 ms. The news about it and the search for suspicious wallets are done after 10 ms](docs/images/trace.png)
 
 Ten alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
 is done with OpenTelemetry, so any other product can take the place of Grafana.
@@ -121,25 +126,27 @@ what has changed since:
 
 | | The first version | Now |
 |---|---|---|
-| Payments per second until something gives | 180 | 400 |
-| 95 % of the payments are done within, at 100 per second | 17 ms | 8 ms |
-| 600 payments per second | Everybody waits for more than ten seconds | 95 % of the answers take 0.25 seconds. Whoever is too much is asked at once to come back in a second |
-| 300 people sign up within ten seconds | Everybody else's payments take five seconds | Everybody else's payments take 13 ms |
+| Payments per second before something gives | 180 | 300 |
+| 95 % of the payments are done within, at 100 per second | 19 ms | 9 ms |
+| 600 payments per second | Everybody waits for more than ten seconds | 95 % of the payments are done within 0.7 seconds. Whoever is too much is asked at once to come back in a second |
+| 300 people sign up within ten seconds | Everybody else's payments take five seconds | Everybody else's payments take 12 ms |
 
-Four processor cores did all the work: the application, PostgreSQL, Grafana, and the load test itself. This is what
-the dashboard looks like while the load goes up, until some requests are turned away:
+Four processor cores did all the work: every service with its database, the broker, Grafana, and the load test itself.
+The first version was a single application. Now there are four, and one of them looks for suspicious wallets. The record
+also says what that costs. This is what the dashboard looks like while the load goes up, until some requests are turned
+away:
 
-![The dashboard with 442 payments per second, of which 95 % take less than 88 ms](docs/images/dashboard.png)
+![The dashboard with 325 payments per second, of which 95 % take less than 61 ms. The news about them begins to wait](docs/images/dashboard.png)
 
 ## Tests
 
 | Tests | How many | They need |
 |---|---|---|
-| Unit tests | 78 | nothing |
-| Architecture tests, which keep services and layers apart | 28 | nothing |
+| Unit tests | 101 | nothing |
+| Architecture tests, which keep services and layers apart | 33 | nothing |
 | Tests of the gateway | 10 | nothing |
-| Integration tests with a real PostgreSQL and a real RabbitMQ | 105 | Docker |
-| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 49 | Docker and Java 21 |
+| Integration tests with a real PostgreSQL and a real RabbitMQ | 131 | Docker |
+| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 53 | Docker and Java 21 |
 
 With the .NET 10 SDK, this runs the first four:
 
@@ -158,11 +165,11 @@ The databases and the broker can stay in containers while the services run in yo
 line:
 
 ```bash
-docker compose up --detach ledger-db notifications-db broker
+docker compose up --detach ledger-db notifications-db risk-db broker
 ```
 
-Then start `Mizan.Ledger.Api`, `Mizan.Notifications` and `Mizan.Gateway`, each with F5 or with `dotnet run`. The
-application is on <http://localhost:8080> again.
+Then start `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk` and `Mizan.Gateway`, each with F5 or with
+`dotnet run`. The application is on <http://localhost:8080> again.
 
 ## What is missing
 

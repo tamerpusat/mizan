@@ -37,6 +37,7 @@ Feature: Screens
 
   Scenario Outline: The back office, on a <device>
     Given the operator uses a <device>
+    And the operator always sees the same suspicious wallets
     And Ayşe has a wallet with 500.00 TRY
     And Barış has a TRY wallet
     And Ayşe has sent 120.00 TRY to Barış for "Concert"

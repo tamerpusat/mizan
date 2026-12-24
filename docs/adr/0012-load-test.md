@@ -12,7 +12,7 @@ file descriptors left for all the connections, and died.
 **The load test is part of the project.** [`load/`](../../load/README.md) lets hundreds of customers pay each other,
 and checks every balance when they are done. It is written in Java, with Gatling.
 
-**What it found has been changed**, one thing after the other, with a measurement after each:
+**What it found first has been changed**, one thing after the other, with a measurement after each:
 
 | What the test showed | What is different now |
 |---|---|
@@ -21,7 +21,7 @@ and checks every balance when they are done. It is written in Java, with Gatling
 | A request kept its connection until it was finished, even while a password was hashed | Outside of a transaction, a statement borrows a connection for only as long as it takes |
 | Every piece of news took three trips. With 240 payments per second, the news was half a minute late | The worker handles up to a hundred messages at once, and a payment wakes it: [record 7](0007-transactional-outbox.md) |
 | 300 people signed up within ten seconds. Hashing their passwords occupied all processors, and the payments of everybody else took five seconds | Signing up and signing in get half of the processors |
-| Beyond the limit, hardly anybody got an answer | An instance works on 20 requests at once and lets 200 wait. Whoever comes then is told at once to come back in a second |
+| Beyond the limit, hardly anybody got an answer | An instance works on 20 requests at once and lets some more wait. Whoever comes then is told at once to come back in a second |
 
 **Why 20 at once?** Because more do not get more done. This is what happened with 800 payments per second, which is
 far too many, for twenty seconds:
@@ -33,16 +33,47 @@ far too many, for twenty seconds:
 | 40 | 19,144 | 215 ms | 423 ms |
 | 80 | 13,958 | 300 ms | 888 ms |
 
-**The result**, measured on four processor cores that the application, PostgreSQL, Grafana and the load test had to
-share. For every payment, somebody also looked at their wallets and somebody else at their statement:
+**What it found later.** Then the application became [several services](0014-services-and-messages.md) behind
+[a gateway](0013-gateway-and-tokens.md). The load test still ran on every push, but only with a few payments. The next
+time that somebody sent 300 per second, it was red. Every one of the new processes needs time of its own, and they all
+have to share the same processors. A profile showed what else needed time without being of any use:
 
-| | Before | After |
+| What the profile showed | What is different now |
+|---|---|
+| PostgreSQL still planned some statements every time, in the hope of a better plan for the very values | It is told to plan every statement once |
+| Whenever a connection was used again, PostgreSQL first undid settings that nobody had changed | Nothing is undone, because nobody changes any |
+| The small image of PostgreSQL, with Alpine, needed a fifth of its time to manage memory | The usual image, with another C library |
+| The health checks of three containers started a new process every second, and needed more time than the notifications | They ask every second until the answer is yes, and then twice a minute |
+| Every request that only reads something left a line in the log and a whole trace | The measurements count all of them, and one in ten leaves a trace |
+| The news competed with the payments for the processors | Payments go first. In `compose.yaml`, everything that can wait gets a quarter of the time of the others when time is short |
+| When the computer paused for a fifth of a second, 200 requests were waiting, and the next ones were turned away | 500 can wait. That takes them about half a second, and to come back later would take longer |
+| In its first seconds, the load test itself took more than a whole processor away from the application, to compile itself | It begins more slowly, and compiles itself less thoroughly |
+
+**What several services cost** is processor time, because every payment goes through more of them. This is how much a
+payment needs, together with the two requests that come with it, when there are 200 per second:
+
+| | One application | With a gateway | With a service for the notifications | Now, with another one that looks for suspicious wallets |
+|---|---|---|---|---|
+| Gateway and services | 4.1 ms | 5.7 ms | 5.6 ms | 7.1 ms |
+| Their databases | 5.1 ms | 5.1 ms | 5.5 ms | 4.1 ms |
+| The broker | | | 0.8 ms | 1.2 ms |
+| Grafana | 1.2 ms | 1.4 ms | 1.5 ms | 1.2 ms |
+| Together | 10.4 ms | 12.2 ms | 13.4 ms | 13.6 ms |
+
+The last service came almost for free, because the changes in the table above had saved so much. In return for the rest,
+one of them can be out of order without the others, and each can get as much time as it is worth.
+
+**The result**, measured on four processor cores that all services, their databases, the broker, Grafana and the load test
+had to share. For every payment, somebody also looked at their wallets and somebody else at their statement. The first
+version was a single application, and did not look for suspicious wallets:
+
+| | The first version | Now |
 |---|---|---|
-| The most payments per second before something gives: an error, late news, or 5 % of the payments taking longer than half a second | 180 | 400 |
-| 100 payments per second: 95 % of them took | 17 ms | 8 ms |
-| … and PostgreSQL needed | 0.95 cores | 0.45 cores |
-| 600 payments per second | Everybody waited for more than ten seconds, and one time the process died | 95 % of the answers took 0.25 seconds. One request in five was turned away, at once |
-| 300 people signing up within ten seconds, next to 100 payments per second: 95 % of the payments took | 5.2 seconds | 13 ms. 160 of the 300 had to come back later |
+| Payments per second before something gives: an error, late news, or 5 % of the payments taking longer than half a second | 180, in every other attempt | 300 in every attempt, and 350 in every other |
+| 100 payments per second: 95 % of them took | 19 ms | 9 ms |
+| … and PostgreSQL needed | 1.05 cores | 0.47 cores, all three databases together |
+| 600 payments per second | Everybody waited for more than ten seconds, and one time the process died | 95 % of the payments were done within 0.7 seconds. One request in four was turned away, at once |
+| 300 people signing up within ten seconds, next to 100 payments per second: 95 % of the payments took | 5.2 seconds | 12 ms. 154 of the 300 had to come back later |
 
 ## Alternatives
 

@@ -107,6 +107,32 @@ public sealed class DbSessionTests(PostgresServer server)
         });
     }
 
+    /// <summary>
+    /// For two values, PostgreSQL expects a cheaper plan than for any number of them. By itself, it would make a new one
+    /// every time, and that takes longer than it saves.
+    /// </summary>
+    [Fact]
+    public async Task A_statement_gets_one_plan_for_all_values()
+    {
+        await using var service = await StartAsync();
+
+        await InSessionAsync(service, async session =>
+        {
+            await using var transaction = session.Begin();
+            for (var i = 0; i < 20; i++)
+            {
+                await session.QueryAsync<string>(
+                    "SELECT text FROM notes WHERE text = ANY (@Texts)", new { Texts = new[] { $"{i}", "a text" } }, Cancellation);
+            }
+
+            var plansForSomeValues = await session.QueryAsync<long>(
+                "SELECT custom_plans FROM pg_prepared_statements WHERE statement LIKE 'SELECT text FROM notes%'",
+                null,
+                Cancellation);
+            plansForSomeValues.ShouldBe([0]);
+        });
+    }
+
     private async Task<ExampleService> StartAsync(int maxConnections = 20) => await ExampleService.CreateAsync(
         $"{await server.CreateExampleDatabaseAsync()};Maximum Pool Size={maxConnections}");
 

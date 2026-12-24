@@ -75,4 +75,7 @@ export const api = {
     send('POST', `/operations/transactions/${transactionId}/reversal`, { body: { reason } }),
   freeze: (walletNumber) => send('POST', `/operations/wallets/${encodeURIComponent(walletNumber)}/freeze`),
   unfreeze: (walletNumber) => send('POST', `/operations/wallets/${encodeURIComponent(walletNumber)}/unfreeze`),
+
+  cases: () => send('GET', '/risk/cases'),
+  decideCase: (caseId, decision) => send('POST', `/risk/cases/${caseId}/${decision}`),
 };

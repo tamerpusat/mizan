@@ -16,4 +16,4 @@ Feature: Monitoring
     Then every alert finds what it looks for
 
   Scenario: The way of a payment through all services
-    Then the trace of this payment leads through "gateway, ledger, notifications"
+    Then the trace of this payment leads through "gateway, ledger, notifications, risk"

@@ -14,6 +14,11 @@
 x-application: &application
   restart: on-failure
 
+# When the processors are busy, payments come first. Whatever else there is to do gets a quarter of the time of the others,
+# and more only if nobody needs it. So a crowd delays the news about the payments, and not the payments.
+x-can-wait: &can-wait
+  cpu_shares: 256
+
 x-environment: &environment
   ASPNETCORE_ENVIRONMENT: Development
   # Without the profile "monitoring" nobody listens there, and the reports are simply lost.
@@ -63,6 +68,7 @@ services:
     depends_on:
       - ledger
       - notifications
+      - risk
 
   # Customers, wallets, payments, and the books that prove them.
   ledger:
@@ -97,7 +103,7 @@ services:
 
   # Tells customers what has happened to their money.
   notifications:
-    <<: *application
+    <<: [*application, *can-wait]
     build:
       target: notifications
     environment:
@@ -111,7 +117,7 @@ services:
         condition: service_healthy
 
   notifications-db:
-    <<: *database
+    <<: [*database, *can-wait]
     ports:
       - "127.0.0.1:15433:5432"
     environment:
@@ -120,6 +126,32 @@ services:
       POSTGRES_PASSWORD: notifications
     volumes:
       - notifications-data:/var/lib/postgresql/data
+
+  # Looks for wallets that somebody may be using to hide where money goes.
+  risk:
+    <<: [*application, *can-wait]
+    build:
+      target: risk
+    environment:
+      <<: [*environment, *tokens]
+      ConnectionStrings__Database: Host=risk-db;Database=risk;Username=risk;Password=risk;Gss Encryption Mode=Disable;Maximum Pool Size=30
+      ConnectionStrings__Broker: amqp://risk:risk@broker
+    depends_on:
+      risk-db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+
+  risk-db:
+    <<: [*database, *can-wait]
+    ports:
+      - "127.0.0.1:15434:5432"
+    environment:
+      <<: *database-environment
+      POSTGRES_USER: risk
+      POSTGRES_PASSWORD: risk
+    volumes:
+      - risk-data:/var/lib/postgresql/data
 
   # Takes messages from one service to another, and keeps them while somebody is away. What it is doing can be seen on
   # http://localhost:15672 with the user name "operator" and the same password.
@@ -142,6 +174,7 @@ services:
   # Grafana with everything it needs behind it, in one container: Prometheus for the measurements, Tempo for
   # the traces and Loki for the logs. Grafana Labs makes this image for development and demonstrations.
   grafana:
+    <<: *can-wait
     image: grafana/otel-lgtm:0.44.0
     profiles: [monitoring]
     ports:
@@ -195,3 +228,4 @@ volumes:
   broker:
   ledger-data:
   notifications-data:
+  risk-data:

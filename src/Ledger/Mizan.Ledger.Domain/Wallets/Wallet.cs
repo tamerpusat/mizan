@@ -16,6 +16,8 @@ public sealed class Wallet : LedgerAccount
         Money balance,
         Money dailyTransferLimit,
         WalletStatus status,
+        Guid? frozenForCase,
+        DateTimeOffset? riskRequestedAt,
         DateTimeOffset openedAt)
         : base(id, balance.Currency)
     {
@@ -24,6 +26,8 @@ public sealed class Wallet : LedgerAccount
         Balance = balance;
         DailyTransferLimit = dailyTransferLimit;
         Status = status;
+        FrozenForCase = frozenForCase;
+        RiskRequestedAt = riskRequestedAt;
         OpenedAt = openedAt;
     }
 
@@ -36,6 +40,12 @@ public sealed class Wallet : LedgerAccount
     public Money DailyTransferLimit { get; }
 
     public WalletStatus Status { get; private set; }
+
+    /// <summary>The case of the risk service that has frozen the wallet. Null if an operator has done it.</summary>
+    public Guid? FrozenForCase { get; private set; }
+
+    /// <summary>From when the latest request of the risk service is. Null if there has never been one.</summary>
+    public DateTimeOffset? RiskRequestedAt { get; private set; }
 
     public DateTimeOffset OpenedAt { get; }
 
@@ -50,6 +60,8 @@ public sealed class Wallet : LedgerAccount
         Money.Zero(currency),
         Money.Of(DefaultDailyTransferLimit, currency),
         WalletStatus.Active,
+        frozenForCase: null,
+        riskRequestedAt: null,
         now);
 
     /// <summary>Rebuilds a stored wallet.</summary>
@@ -60,8 +72,10 @@ public sealed class Wallet : LedgerAccount
         Money balance,
         Money dailyTransferLimit,
         WalletStatus status,
+        Guid? frozenForCase,
+        DateTimeOffset? riskRequestedAt,
         DateTimeOffset openedAt) =>
-        new(id, number, owner, balance, dailyTransferLimit, status, openedAt);
+        new(id, number, owner, balance, dailyTransferLimit, status, frozenForCase, riskRequestedAt, openedAt);
 
     public Result Freeze(DateTimeOffset now)
     {
@@ -83,8 +97,32 @@ public sealed class Wallet : LedgerAccount
         }
 
         Status = WalletStatus.Active;
+        FrozenForCase = null;
         Raise(new WalletUnfrozen(Guid.CreateVersion7(now), now, Identity, Currency));
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Freezes the wallet for the risk service, or undoes that. What an operator has frozen stays frozen. Requests can
+    /// overtake each other, so one that is older than the latest comes too late, and nothing happens.
+    /// </summary>
+    public void Follow(RiskRequest request, DateTimeOffset now)
+    {
+        if (request.MadeAt <= RiskRequestedAt)
+        {
+            return;
+        }
+
+        RiskRequestedAt = request.MadeAt;
+        if (request.IsToFreeze && !IsFrozen)
+        {
+            Freeze(now);
+            FrozenForCase = request.CaseId;
+        }
+        else if (!request.IsToFreeze && FrozenForCase == request.CaseId)
+        {
+            Unfreeze(now);
+        }
     }
 
     internal override Result CanPost(Money change) =>

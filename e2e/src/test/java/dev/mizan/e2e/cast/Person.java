@@ -13,6 +13,7 @@ import dev.mizan.e2e.pages.WalletsPage;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -61,10 +62,16 @@ public final class Person implements AutoCloseable {
     /** The browser of this person. It opens the site signed in, unless an earlier step came another way. */
     public Browser browser() {
         if (browser == null) {
-            var session = account().session();
-            newBrowser().visitSignedIn(session, settings.language());
+            startBrowser(newBrowser -> {});
         }
         return browser;
+    }
+
+    /** Opens the site signed in, in a browser with something in it that has to be there from the first request on. */
+    public void startBrowser(Consumer<Browser> preparation) {
+        var session = account().session();
+        preparation.accept(newBrowser());
+        browser.visitSignedIn(session, settings.language());
     }
 
     /** Opens the browser without the site, for the steps in which arriving is what matters. */

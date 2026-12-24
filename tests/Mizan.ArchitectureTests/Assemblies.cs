@@ -19,6 +19,7 @@ internal static class Assemblies
         [.. Load("Gateway")],
         [.. Load("Ledger.Domain", "Ledger.Application", "Ledger.Persistence", "Ledger.Infrastructure", "Ledger.Api")],
         [.. Load("Notifications")],
+        [.. Load("Risk")],
     ];
 
     public static readonly Assembly[] All = [.. BuildingBlocks, .. Applications.SelectMany(assemblies => assemblies)];

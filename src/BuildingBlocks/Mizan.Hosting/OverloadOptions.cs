@@ -13,7 +13,11 @@ public sealed class OverloadOptions
     /// </summary>
     public int RequestsAtOnce { get; init; } = 20;
 
-    public int RequestsWaiting { get; init; } = 200;
+    /// <summary>
+    /// They are done within half a second. If fewer could wait, customers would be turned away whenever the computer
+    /// pauses for a moment. If more could, everybody would wait for longer than it takes to come back.
+    /// </summary>
+    public int RequestsWaiting { get; init; } = 500;
 
     public int HeavyRequestsWaiting { get; init; } = 40;
 }

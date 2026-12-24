@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "Mizan.Risk": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:8083",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}

@@ -60,6 +60,10 @@ public class LedgerApi(PostgresServer server, BrokerServer brokerServer) : WebAp
         return client;
     }
 
+    /// <summary>Puts a message into the queue of the service, addressed as another service would do it.</summary>
+    public Task ReceiveAsync(string messageName, string body, DateTimeOffset occurredAt) =>
+        _broker.DeliverAsync("ledger", messageName, body, occurredAt);
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");
