@@ -1,3 +1,6 @@
+# New major versions of the NuGet packages and of the images are left out, because they are a decision and not
+# a routine: .NET stays on its long-term support release, and a new PostgreSQL cannot read the files of the one
+# before it.
 version: 2
 
 updates:
@@ -9,6 +12,8 @@ updates:
       # MediatR needs a commercial licence from version 13 on: docs/adr/0002-mediatr-12.md
       - dependency-name: MediatR
         versions: [">= 13"]
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       packages:
         patterns: ["*"]
@@ -27,6 +32,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       images:
         patterns: ["*"]
@@ -35,6 +43,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
