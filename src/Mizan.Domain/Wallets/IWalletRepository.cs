@@ -1,0 +1,19 @@
+namespace Mizan.Domain.Wallets;
+
+public interface IWalletRepository
+{
+    /// <returns>False if the owner already has a wallet in this currency.</returns>
+    Task<bool> TryAddAsync(Wallet wallet, CancellationToken cancellationToken);
+
+    Task<Guid?> FindIdAsync(WalletNumber number, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Loads the wallets and locks them until the transaction ends. Locks are always taken in the same
+    /// order, so two transfers between the same wallets in opposite directions cannot deadlock.
+    /// </summary>
+    Task<IReadOnlyList<Wallet>> GetForUpdateAsync(
+        IReadOnlyCollection<Guid> walletIds, CancellationToken cancellationToken);
+
+    /// <summary>Saves the balance and the status. The wallet must have been loaded for update.</summary>
+    Task UpdateAsync(Wallet wallet, CancellationToken cancellationToken);
+}

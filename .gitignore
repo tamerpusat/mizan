@@ -1,0 +1,17 @@
+# .NET
+bin/
+obj/
+TestResults/
+*.user
+.vs/
+.idea/
+.vscode/
+
+# Java
+e2e/target/
+e2e/.allure/
+*.iml
+
+# Local settings
+.env
+.DS_Store
