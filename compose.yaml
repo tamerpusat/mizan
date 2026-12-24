@@ -9,7 +9,7 @@
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: mizan
       POSTGRES_PASSWORD: mizan
@@ -41,7 +41,7 @@ services:
       - "127.0.0.1:4444:4444"
 
   chrome: &node
-    image: selenium/node-chrome:4.55.0-20261212
+    image: selenium/node-chrome:159.0-chromedriver-159.0-20261212
     profiles: [grid]
     shm_size: 2gb
     environment:
@@ -59,7 +59,7 @@ services:
 
   firefox:
     <<: *node
-    image: selenium/node-firefox:4.55.0-20261212
+    image: selenium/node-firefox:161.0-20261212
 
 volumes:
   db:
