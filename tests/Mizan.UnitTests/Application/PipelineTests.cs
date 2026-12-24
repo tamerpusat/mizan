@@ -22,7 +22,7 @@ public sealed class PipelineTests : IDisposable
 
         var error = result.Error.ShouldBeOfType<ValidationError>();
         error.Fields.Select(field => field.Field).ShouldBe(["amount", "idempotencyKey"], ignoreOrder: true);
-        await _app.UnitOfWork.DidNotReceive().BeginAsync(Arg.Any<CancellationToken>());
+        _app.UnitOfWork.DidNotReceive().Begin();
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public sealed class PipelineTests : IDisposable
         result.IsSuccess.ShouldBeTrue();
         Received.InOrder(() =>
         {
-            _app.UnitOfWork.BeginAsync(Arg.Any<CancellationToken>());
+            _app.UnitOfWork.Begin();
             _app.IdempotencyStore.TryReserveAsync(
                 _app.UserId, "key", Arg.Any<string>(), Arg.Any<CancellationToken>());
             _app.Ledger.AddAsync(Arg.Any<LedgerTransaction>(), Arg.Any<CancellationToken>());
@@ -78,7 +78,7 @@ public sealed class PipelineTests : IDisposable
     {
         await _app.Sender.Send(new GetMyWalletsQuery(), Cancellation);
 
-        await _app.UnitOfWork.DidNotReceive().BeginAsync(Arg.Any<CancellationToken>());
+        _app.UnitOfWork.DidNotReceive().Begin();
     }
 
     [Fact]

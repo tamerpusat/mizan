@@ -19,9 +19,9 @@ internal sealed class IdempotencyStore(DbSession session) : IIdempotencyStore
         session.QuerySingleAsync<StoredResponse>(
             Sql.Idempotency.Get, new { UserId = userId, Key = key }, cancellationToken);
 
-    public Task SaveResponseAsync(Guid userId, string key, string response, CancellationToken cancellationToken) =>
-        session.ExecuteAsync(
-            Sql.Idempotency.SaveResponse,
-            new { UserId = userId, Key = key, Response = response },
-            cancellationToken);
+    public Task SaveResponseAsync(Guid userId, string key, string response, CancellationToken cancellationToken)
+    {
+        session.Enqueue(Sql.Idempotency.SaveResponse, new { UserId = userId, Key = key, Response = response });
+        return Task.CompletedTask;
+    }
 }

@@ -7,13 +7,13 @@ namespace Mizan.Persistence.Outbox;
 /// Stores the events of an aggregate in the transaction that stores the aggregate itself. Either both
 /// are saved or neither is, which publishing to a message broker directly could not guarantee.
 /// </summary>
-internal sealed class OutboxWriter(DbSession session)
+internal sealed class OutboxWriter(DbSession session, OutboxSignal signal)
 {
-    public async Task WriteEventsAsync(AggregateRoot aggregate, CancellationToken cancellationToken)
+    public void WriteEvents(AggregateRoot aggregate)
     {
         foreach (var domainEvent in aggregate.DequeueDomainEvents())
         {
-            await session.ExecuteAsync(
+            session.Enqueue(
                 Sql.Outbox.Insert,
                 new
                 {
@@ -22,8 +22,9 @@ internal sealed class OutboxWriter(DbSession session)
                     Payload = DomainEventSerializer.Serialize(domainEvent),
                     domainEvent.OccurredAt,
                     TraceParent = Activity.Current?.Id,
-                },
-                cancellationToken);
+                });
         }
+
+        session.AfterCommit(signal.Raise);
     }
 }

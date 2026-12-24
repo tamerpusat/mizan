@@ -26,73 +26,93 @@ public sealed class OutboxTests(PostgresServer server)
         var sender = await app.NewWalletAsync(balance: 100);
         var recipient = await app.NewWalletAsync(balance: 0);
         await ProcessAllAsync(app);
-        await app.TransferAsync(sender, recipient, 10);
-        app.Clock.Advance(TimeSpan.FromSeconds(1));
-        await app.TransferAsync(sender, recipient, 20);
 
-        // The first worker is stopped in the middle of the first event.
+        // The first worker is stopped in the middle of an event.
+        await app.TransferAsync(sender, recipient, 10);
         var firstWorker = ProcessAllAsync(app);
         await handler.Paused.WaitAsync(Patience, Cancellation);
 
         // The second one skips that event, handles the next, and then finds nothing left to do.
+        await app.TransferAsync(sender, recipient, 20);
         await ProcessAllAsync(app).WaitAsync(Patience, Cancellation);
-        handler.Handled.ShouldBe([20]);
+        (await AnnouncedAsync(app)).ShouldBe([20]);
 
         handler.Resume();
         await firstWorker.WaitAsync(Patience, Cancellation);
-        handler.Handled.ShouldBe([20, 10]);
+        (await AnnouncedAsync(app)).ShouldBe([10, 20]);
         (await CountAsync(app, "outbox_messages")).ShouldBe(0);
     }
 
+    /// <summary>
+    /// Several events are handled together. The regular handler writes a notification for each, and then the failing
+    /// one throws, so what has been written for that event must not remain. What was written for the others must.
+    /// </summary>
     [Fact]
-    public async Task A_failing_handler_is_retried_later_and_does_not_hold_up_other_events()
+    public async Task An_event_that_fails_is_retried_later_and_does_not_hold_up_the_others()
     {
-        var handler = new FailingHandler { FailuresLeft = 1 };
+        var handler = new FailingHandler(amount => amount is 20 or 50);
         await using var app = await StartWithAsync(handler);
-        var sender = await app.NewWalletAsync(balance: 100);
+        var sender = await app.NewWalletAsync(balance: 1_000);
         var recipient = await app.NewWalletAsync(balance: 0);
         await ProcessAllAsync(app);
-        await app.TransferAsync(sender, recipient, 10);
-        await app.TransferAsync(sender, recipient, 20);
+        foreach (var amount in new[] { 10, 20, 30, 40, 50, 60, 70 })
+        {
+            await app.TransferAsync(sender, recipient, amount);
+        }
 
-        // The first transfer's event fails, the second one's goes through.
         await ProcessAllAsync(app);
-        handler.Handled.ShouldBe([20]);
+        (await AnnouncedAsync(app)).ShouldBe([10, 30, 40, 60, 70]);
 
         // Not yet: the retry is due after two seconds.
+        handler.Repair();
         await ProcessAllAsync(app);
-        handler.Handled.ShouldBe([20]);
+        (await AnnouncedAsync(app)).ShouldBe([10, 30, 40, 60, 70]);
 
         app.Clock.Advance(TimeSpan.FromSeconds(2));
         await ProcessAllAsync(app);
-        handler.Handled.ShouldBe([20, 10]);
+        (await AnnouncedAsync(app)).ShouldBe([10, 20, 30, 40, 50, 60, 70]);
         (await CountAsync(app, "outbox_messages")).ShouldBe(0);
     }
 
     [Fact]
-    public async Task What_a_handler_wrote_before_failing_is_rolled_back()
+    public async Task More_events_than_fit_into_one_batch_are_all_handled()
     {
-        var handler = new FailingHandler { FailuresLeft = 1 };
-        await using var app = await StartWithAsync(handler);
-        var sender = await app.NewWalletAsync(balance: 100);
+        const int Payments = OutboxProcessor.BatchSize + 5;
+        await using var app = await ApplicationHost.StartAsync(server);
+        var sender = await app.NewWalletAsync(balance: Payments);
         var recipient = await app.NewWalletAsync(balance: 0);
         await ProcessAllAsync(app);
-        var before = await CountAsync(app, "notifications");
-        await app.TransferAsync(sender, recipient, 10);
+        for (var i = 0; i < Payments; i++)
+        {
+            (await app.TransferAsync(sender, recipient, 1)).IsSuccess.ShouldBeTrue();
+        }
 
-        // The regular handler runs first and writes a notification, then the failing one throws.
         await ProcessAllAsync(app);
-        (await CountAsync(app, "notifications")).ShouldBe(before);
 
-        app.Clock.Advance(TimeSpan.FromSeconds(2));
-        await ProcessAllAsync(app);
-        (await CountAsync(app, "notifications")).ShouldBe(before + 1);
+        (await AnnouncedAsync(app)).Count.ShouldBe(Payments);
+        (await CountAsync(app, "outbox_messages")).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_payment_wakes_the_worker_and_a_refused_one_does_not()
+    {
+        await using var app = await ApplicationHost.StartAsync(server);
+        var sender = await app.NewWalletAsync(balance: 100);
+        var recipient = await app.NewWalletAsync(balance: 0);
+        (await IsWokenAsync(app)).ShouldBeTrue("because of the 100 that were added");
+        (await IsWokenAsync(app)).ShouldBeFalse("because once is enough");
+
+        (await app.TransferAsync(sender, recipient, 1_000)).IsFailure.ShouldBeTrue();
+        (await IsWokenAsync(app)).ShouldBeFalse();
+
+        (await app.TransferAsync(sender, recipient, 10)).IsSuccess.ShouldBeTrue();
+        (await IsWokenAsync(app)).ShouldBeTrue();
     }
 
     [Fact]
     public async Task An_event_that_never_succeeds_is_set_aside_with_its_error()
     {
-        await using var app = await StartWithAsync(new FailingHandler { FailuresLeft = int.MaxValue });
+        await using var app = await StartWithAsync(new FailingHandler(_ => true));
         var sender = await app.NewWalletAsync(balance: 100);
         var recipient = await app.NewWalletAsync(balance: 0);
         await ProcessAllAsync(app);
@@ -123,8 +143,10 @@ public sealed class OutboxTests(PostgresServer server)
         {
             await app.InScopeAsync(async services =>
             {
+                await using var transaction = services.GetRequiredService<IUnitOfWork>().Begin();
                 await services.GetRequiredService<INotificationRepository>()
                     .NotifyOwnerAsync(wallet.Id, announcement, Cancellation);
+                await transaction.CommitAsync(Cancellation);
                 return true;
             });
         }
@@ -135,7 +157,8 @@ public sealed class OutboxTests(PostgresServer server)
     [Fact]
     public async Task It_is_measured_how_late_the_news_is_and_how_often_it_fails()
     {
-        await using var app = await StartWithAsync(new FailingHandler { FailuresLeft = 1 });
+        var handler = new FailingHandler(_ => true);
+        await using var app = await StartWithAsync(handler);
         var sender = await app.NewWalletAsync(balance: 100);
         var recipient = await app.NewWalletAsync(balance: 0);
         await ProcessAllAsync(app);
@@ -149,6 +172,7 @@ public sealed class OutboxTests(PostgresServer server)
         delays.GetMeasurementSnapshot().ShouldBeEmpty();
         failures.GetMeasurementSnapshot().ShouldHaveSingleItem().Tags["mizan.event"].ShouldBe(nameof(MoneyTransferred));
 
+        handler.Repair();
         app.Clock.Advance(TimeSpan.FromSeconds(2));
         await ProcessAllAsync(app);
         delays.GetMeasurementSnapshot().ShouldHaveSingleItem().Value.ShouldBe(5);
@@ -159,7 +183,7 @@ public sealed class OutboxTests(PostgresServer server)
     [Fact]
     public async Task What_is_waiting_can_be_told_apart()
     {
-        await using var app = await StartWithAsync(new FailingHandler { FailuresLeft = int.MaxValue });
+        await using var app = await StartWithAsync(new FailingHandler(_ => true));
         var sender = await app.NewWalletAsync(balance: 100);
         var recipient = await app.NewWalletAsync(balance: 0);
         await ProcessAllAsync(app);
@@ -227,13 +251,20 @@ public sealed class OutboxTests(PostgresServer server)
     private static async Task ProcessAllAsync(ApplicationHost app)
     {
         while (await app.InScopeAsync(services =>
-            services.GetRequiredService<IOutboxProcessor>().ProcessNextAsync(Cancellation)))
+            services.GetRequiredService<IOutboxProcessor>().ProcessBatchAsync(Cancellation)))
         {
         }
     }
 
     private static Task<OutboxBacklog> BacklogAsync(ApplicationHost app) => app.InScopeAsync(services =>
         services.GetRequiredService<IOutboxQueries>().GetBacklogAsync(Cancellation));
+
+    /// <summary>The amounts of all payments that their recipients know about.</summary>
+    private static Task<IReadOnlyList<decimal>> AnnouncedAsync(ApplicationHost app) => app.QueryAsync<decimal>(
+        $"SELECT amount FROM notifications WHERE kind = '{NotificationKind.MoneyReceived}' ORDER BY amount");
+
+    private static Task<bool> IsWokenAsync(ApplicationHost app) => app.InScopeAsync(services =>
+        services.GetRequiredService<IOutboxSignal>().WaitAsync(TimeSpan.Zero, Cancellation));
 
     private static async Task<long> CountAsync(ApplicationHost app, string table) =>
         (await app.QueryAsync<long>($"SELECT count(*) FROM {table}")).Single();
@@ -247,8 +278,6 @@ public sealed class OutboxTests(PostgresServer server)
 
         public Task Paused => _paused.Task;
 
-        public List<decimal> Handled { get; } = [];
-
         public void Resume() => _resumed.SetResult();
 
         public async Task Handle(DomainEventNotification<MoneyTransferred> notification, CancellationToken cancellationToken)
@@ -258,27 +287,19 @@ public sealed class OutboxTests(PostgresServer server)
                 _paused.TrySetResult();
                 await _resumed.Task;
             }
-
-            Handled.Add(notification.DomainEvent.Amount);
         }
     }
 
-    private sealed class FailingHandler : INotificationHandler<DomainEventNotification<MoneyTransferred>>
+    private sealed class FailingHandler(Func<decimal, bool> failsAt)
+        : INotificationHandler<DomainEventNotification<MoneyTransferred>>
     {
-        public int FailuresLeft { get; set; }
+        private bool _isRepaired;
 
-        public List<decimal> Handled { get; } = [];
+        public void Repair() => _isRepaired = true;
 
-        public Task Handle(DomainEventNotification<MoneyTransferred> notification, CancellationToken cancellationToken)
-        {
-            if (FailuresLeft > 0)
-            {
-                FailuresLeft--;
-                throw new TimeoutException("The mail server is down.");
-            }
-
-            Handled.Add(notification.DomainEvent.Amount);
-            return Task.CompletedTask;
-        }
+        public Task Handle(DomainEventNotification<MoneyTransferred> notification, CancellationToken cancellationToken) =>
+            !_isRepaired && failsAt(notification.DomainEvent.Amount)
+                ? throw new TimeoutException("The mail server is down.")
+                : Task.CompletedTask;
     }
 }

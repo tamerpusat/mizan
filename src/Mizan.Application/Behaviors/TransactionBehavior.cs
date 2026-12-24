@@ -17,7 +17,7 @@ internal sealed class TransactionBehavior<TRequest, TResponse>(IUnitOfWork unitO
     public async Task<TResponse> Handle(
         TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
-        await using var transaction = await unitOfWork.BeginAsync(cancellationToken);
+        await using var transaction = unitOfWork.Begin();
 
         var response = await next(cancellationToken);
 

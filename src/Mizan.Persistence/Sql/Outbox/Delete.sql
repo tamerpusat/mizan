@@ -1,2 +1,2 @@
 DELETE FROM outbox_messages
-WHERE id = @Id;
+WHERE id = ANY (@Ids);

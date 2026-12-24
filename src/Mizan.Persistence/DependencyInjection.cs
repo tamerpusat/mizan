@@ -24,7 +24,7 @@ public static class DependencyInjection
         services.AddSingleton(provider => new DatabaseMigrator(
             connectionString, provider.GetRequiredService<ILogger<DatabaseMigrator>>()));
 
-        // One session per request: the unit of work and all repositories have to share a connection.
+        // One session per request: the unit of work and all repositories have to share a transaction.
         services.AddScoped<DbSession>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<DbSession>());
 
@@ -37,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<IOperationsQueries, OperationsQueries>();
 
         services.AddSingleton<OutboxMetrics>();
+        services.AddSingleton<OutboxSignal>();
+        services.AddSingleton<IOutboxSignal>(provider => provider.GetRequiredService<OutboxSignal>());
         services.AddScoped<OutboxWriter>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
         services.AddScoped<IOutboxQueries, OutboxQueries>();
@@ -49,10 +51,21 @@ public static class DependencyInjection
     private static NpgsqlDataSource CreateDataSource(string connectionString)
     {
         var builder = new NpgsqlDataSourceBuilder(connectionString) { Name = "mizan" };
+
+        // There are only a few different statements. PostgreSQL plans them once per connection, and not every
+        // time: planning a statement with several joins takes far longer than running it.
+        builder.ConnectionStringBuilder.MaxAutoPrepare = 100;
+
+        // The outbox asks for new events all the time. Without the filters, every time would be a trace of its own.
         builder.ConfigureTracing(tracing => tracing
-            // The outbox asks for new events all the time. Without this, every time would be a trace of its own.
             .ConfigureCommandFilter(_ => Activity.Current is not null)
-            .ConfigureCommandSpanNameProvider(command => SqlFile.NameOf(command.CommandText)));
+            .ConfigureCommandSpanNameProvider(command => SqlFile.NameOf(command.CommandText))
+            .ConfigureBatchFilter(_ => Activity.Current is not null)
+            .ConfigureBatchSpanNameProvider(NameOf));
         return builder.Build();
     }
+
+    private static string NameOf(NpgsqlBatch batch) => string.Join(
+        ", ",
+        batch.BatchCommands.Cast<NpgsqlBatchCommand>().Select(command => SqlFile.NameOf(command.CommandText)).Distinct());
 }

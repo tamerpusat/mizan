@@ -17,7 +17,6 @@ internal static class Sql
         public static readonly string FindIdByNumber = SqlFile.Read("Wallets.FindIdByNumber");
         public static readonly string GetByOwner = SqlFile.Read("Wallets.GetByOwner");
         public static readonly string GetForUpdate = SqlFile.Read("Wallets.GetForUpdate");
-        public static readonly string GetOwnerName = SqlFile.Read("Wallets.GetOwnerName");
         public static readonly string GetStatement = SqlFile.Read("Wallets.GetStatement");
         public static readonly string Insert = SqlFile.Read("Wallets.Insert");
         public static readonly string IsOwnedBy = SqlFile.Read("Wallets.IsOwnedBy");

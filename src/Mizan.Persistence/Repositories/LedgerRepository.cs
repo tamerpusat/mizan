@@ -5,9 +5,9 @@ namespace Mizan.Persistence.Repositories;
 
 internal sealed class LedgerRepository(DbSession session, OutboxWriter outbox) : ILedgerRepository
 {
-    public async Task AddAsync(LedgerTransaction transaction, CancellationToken cancellationToken)
+    public Task AddAsync(LedgerTransaction transaction, CancellationToken cancellationToken)
     {
-        await session.ExecuteAsync(
+        session.Enqueue(
             Sql.Ledger.InsertTransaction,
             new
             {
@@ -19,10 +19,9 @@ internal sealed class LedgerRepository(DbSession session, OutboxWriter outbox) :
                 transaction.InitiatedBy,
                 transaction.ReversalOf,
                 transaction.PostedAt,
-            },
-            cancellationToken);
+            });
 
-        await session.ExecuteAsync(
+        session.Enqueue(
             Sql.Ledger.InsertEntries,
             new
             {
@@ -32,10 +31,10 @@ internal sealed class LedgerRepository(DbSession session, OutboxWriter outbox) :
                 AccountIds = transaction.Entries.Select(entry => entry.AccountId).ToArray(),
                 Amounts = transaction.Entries.Select(entry => entry.Amount.Amount).ToArray(),
                 BalancesAfter = transaction.Entries.Select(entry => entry.BalanceAfter?.Amount).ToArray(),
-            },
-            cancellationToken);
+            });
 
-        await outbox.WriteEventsAsync(transaction, cancellationToken);
+        outbox.WriteEvents(transaction);
+        return Task.CompletedTask;
     }
 
     public async Task<LedgerTransaction?> GetAsync(Guid transactionId, CancellationToken cancellationToken)

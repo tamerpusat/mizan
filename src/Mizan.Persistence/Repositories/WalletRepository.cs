@@ -38,11 +38,13 @@ internal sealed class WalletRepository(DbSession session) : IWalletRepository
         return [.. rows.Select(row => row.ToWallet())];
     }
 
-    public Task UpdateAsync(Wallet wallet, CancellationToken cancellationToken) =>
-        session.ExecuteAsync(
+    public Task UpdateAsync(Wallet wallet, CancellationToken cancellationToken)
+    {
+        session.Enqueue(
             Sql.Wallets.Update,
-            new { wallet.Id, Balance = wallet.Balance.Amount, Status = wallet.Status.ToString() },
-            cancellationToken);
+            new { wallet.Id, Balance = wallet.Balance.Amount, Status = wallet.Status.ToString() });
+        return Task.CompletedTask;
+    }
 
     private sealed record WalletRow(
         Guid Id,

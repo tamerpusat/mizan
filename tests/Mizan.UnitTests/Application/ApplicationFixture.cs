@@ -27,7 +27,7 @@ internal sealed class ApplicationFixture : IDisposable
     public ApplicationFixture()
     {
         CurrentUser.Id.Returns(UserId);
-        UnitOfWork.BeginAsync(Arg.Any<CancellationToken>()).Returns(Transaction);
+        UnitOfWork.Begin().Returns(Transaction);
         IdempotencyStore
             .TryReserveAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(true);

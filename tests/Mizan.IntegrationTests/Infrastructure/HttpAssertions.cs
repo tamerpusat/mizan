@@ -10,7 +10,7 @@ internal static class HttpAssertions
         this HttpResponseMessage response, HttpStatusCode status, string errorCode)
     {
         response.StatusCode.ShouldBe(status);
-        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe("application/problem+json");
         (await response.ReadErrorCodeAsync()).ShouldBe(errorCode);
     }
 

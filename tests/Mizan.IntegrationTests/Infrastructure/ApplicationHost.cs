@@ -41,8 +41,8 @@ internal sealed class ApplicationHost : IAsyncDisposable
     public IMeterFactory Meters => _services.GetRequiredService<IMeterFactory>();
 
     public static async Task<ApplicationHost> StartAsync(
-        PostgresServer server, Action<IServiceCollection>? configure = null) =>
-        new(await server.CreateMigratedDatabaseAsync(), configure);
+        PostgresServer server, Action<IServiceCollection>? configure = null, int maxConnections = 20) =>
+        new($"{await server.CreateMigratedDatabaseAsync()};Maximum Pool Size={maxConnections}", configure);
 
     /// <summary>Runs something in a scope of its own, the way a request would.</summary>
     public async Task<T> InScopeAsync<T>(Func<IServiceProvider, Task<T>> action)

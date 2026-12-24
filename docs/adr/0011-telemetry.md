@@ -17,8 +17,8 @@ logs to the address in `OTEL_EXPORTER_OTLP_ENDPOINT`, and without that address i
   for it.
 - **A trace does not end at the outbox.** The id of the trace is stored together with the event. So the trace of
   a payment also shows how its recipient was told, a moment later and in another transaction.
-- **Every statement appears under the name of its `.sql` file.** "`Wallets.GetForUpdate` took 400 ms" can be
-  understood at a glance.
+- **Every statement appears under the name of its `.sql` file**, even when several of them travel together.
+  "`Wallets.GetForUpdate` took 400 ms" can be understood at a glance.
 - **Alerts are about what customers notice**: payments fail, payments are slow, the news does not arrive. The
   charts further down on the dashboard help to find out why. Every alert leads to a chapter of the
   [runbook](../runbook.md).

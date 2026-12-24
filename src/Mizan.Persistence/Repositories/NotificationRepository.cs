@@ -6,8 +6,9 @@ namespace Mizan.Persistence.Repositories;
 internal sealed class NotificationRepository(DbSession session) : INotificationRepository
 {
     public Task NotifyOwnerAsync(
-        Guid walletId, Announcement announcement, CancellationToken cancellationToken) =>
-        session.ExecuteAsync(
+        Guid walletId, Announcement announcement, CancellationToken cancellationToken)
+    {
+        session.Enqueue(
             Sql.Notifications.InsertForOwner,
             new
             {
@@ -16,10 +17,11 @@ internal sealed class NotificationRepository(DbSession session) : INotificationR
                 Kind = announcement.Kind.ToString(),
                 announcement.Amount.Amount,
                 Currency = announcement.Amount.Currency.Code,
-                announcement.Counterparty,
+                announcement.From,
                 announcement.OccurredAt,
-            },
-            cancellationToken);
+            });
+        return Task.CompletedTask;
+    }
 
     public Task<IReadOnlyList<NotificationItem>> GetLatestAsync(
         Guid userId, int limit, CancellationToken cancellationToken) =>

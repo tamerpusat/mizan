@@ -1,24 +1,25 @@
 using MediatR;
 using Mizan.Application.Abstractions.Messaging;
-using Mizan.Application.Wallets;
 using Mizan.Domain.Ledger;
 
 namespace Mizan.Application.Notifications;
 
-internal sealed class TransferNotifier(INotificationRepository notifications, IWalletQueries wallets)
+internal sealed class TransferNotifier(INotificationRepository notifications)
     : INotificationHandler<DomainEventNotification<MoneyTransferred>>
 {
-    public async Task Handle(
-        DomainEventNotification<MoneyTransferred> notification, CancellationToken cancellationToken)
+    public Task Handle(DomainEventNotification<MoneyTransferred> notification, CancellationToken cancellationToken)
     {
         var transferred = notification.DomainEvent;
         var amount = Money.Of(transferred.Amount, Currency.FromCode(transferred.Currency).Value);
-        var sender = await wallets.GetOwnerNameAsync(transferred.SourceWalletId, cancellationToken);
 
-        await notifications.NotifyOwnerAsync(
+        return notifications.NotifyOwnerAsync(
             transferred.DestinationWalletId,
             new Announcement(
-                transferred.EventId, NotificationKind.MoneyReceived, amount, transferred.OccurredAt, sender),
+                transferred.EventId,
+                NotificationKind.MoneyReceived,
+                amount,
+                transferred.OccurredAt,
+                From: transferred.SourceWalletId),
             cancellationToken);
     }
 }

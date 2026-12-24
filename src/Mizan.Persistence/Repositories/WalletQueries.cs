@@ -12,10 +12,6 @@ internal sealed class WalletQueries(DbSession session) : IWalletQueries
         session.QuerySingleAsync<bool>(
             Sql.Wallets.IsOwnedBy, new { WalletId = walletId, OwnerId = ownerId }, cancellationToken);
 
-    public Task<string?> GetOwnerNameAsync(Guid walletId, CancellationToken cancellationToken) =>
-        session.QuerySingleOrDefaultAsync<string>(
-            Sql.Wallets.GetOwnerName, new { WalletId = walletId }, cancellationToken);
-
     public Task<IReadOnlyList<StatementLine>> GetStatementAsync(
         Guid walletId, long? before, int limit, CancellationToken cancellationToken) =>
         session.QueryAsync<StatementLine>(
