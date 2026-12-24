@@ -1,6 +1,6 @@
 # Mizan
 
-[English](README.md)
+[![CI](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml/badge.svg)](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml) [English](README.md)
 
 Mizan, defterini bir banka gibi tutan dijital bir cüzdan. Kullanıcılar farklı para birimlerinde cüzdan açıyor,
 para yüklüyor ve birbirine para gönderiyor. Her ödeme deftere iki kez yazılıyor: bir kez gönderen, bir kez alıcı

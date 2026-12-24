@@ -1,6 +1,6 @@
 # Mizan
 
-[Türkçe](README.tr.md)
+[![CI](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml/badge.svg)](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml) [Türkçe](README.tr.md)
 
 Mizan is a digital wallet that keeps its books the way a bank does. People open wallets in different
 currencies, add money and pay each other. Every payment is booked twice, once for the sender and once for the
