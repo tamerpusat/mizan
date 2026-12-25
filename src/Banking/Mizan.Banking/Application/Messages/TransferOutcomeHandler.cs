@@ -1,11 +1,10 @@
-using Mizan.Banking.Application.Payouts;
 using Mizan.Banking.Domain.Payouts;
 using Mizan.UseCases.Messaging;
 
 namespace Mizan.Banking.Application.Messages;
 
-/// <summary>Listens to what the bank reports on its own.</summary>
-internal sealed class TransferOutcomeHandler(IPayoutRepository payouts, PayoutTiming timing, TimeProvider clock)
+/// <summary>Listens to what the bank reports about the money that it has to pay out.</summary>
+internal sealed class TransferOutcomeHandler(IPayoutRepository payouts, BankTiming timing, TimeProvider clock)
     : IMessageHandler<TransferExecuted>, IMessageHandler<TransferRejected>
 {
     public Task HandleAsync(TransferExecuted message, MessageContext context, CancellationToken cancellationToken) =>
@@ -22,7 +21,7 @@ internal sealed class TransferOutcomeHandler(IPayoutRepository payouts, PayoutTi
         var payout = await payouts.GetForUpdateAsync(reference, cancellationToken)
             ?? throw new InvalidOperationException($"The bank reports about {reference}, which nobody has ordered.");
 
-        payout.Learn(answer, clock.GetUtcNow(), timing.AskAgainAfter);
+        payout.Learn(answer, clock.GetUtcNow(), timing.Patience);
         await payouts.UpdateAsync(payout, cancellationToken);
     }
 }

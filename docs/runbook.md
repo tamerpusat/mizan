@@ -8,8 +8,8 @@ of it happened or nothing, whatever breaks around it. To see that the books stil
 application as an operator.
 
 The second one: **which service is it?** Most alerts say so. Only the ledger moves money. When any of the others is
-out of order, payments go on, and what the others have missed is delivered to them later. Only what goes to a bank
-waits until the service *banking* is back.
+out of order, payments go on, and what the others have missed is delivered to them later. Only what comes from a bank or
+goes there waits until the service *banking* is back.
 
 ## PaymentsFail
 

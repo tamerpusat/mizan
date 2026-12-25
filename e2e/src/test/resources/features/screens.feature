@@ -35,6 +35,19 @@ Feature: Screens
       | desktop |
       | phone   |
 
+  Scenario Outline: Paying at the bank, on a <device>
+    Given Ayşe uses a <device>
+    And Ayşe has a TRY wallet
+    When Ayşe adds "1250.50" to the TRY wallet
+    Then the bank asks Ayşe for 1,250.50 TRY
+    And the screen of Ayşe is accessible
+    And the screen of Ayşe looks like the approved picture "payment-<device>"
+
+    Examples:
+      | device  |
+      | desktop |
+      | phone   |
+
   Scenario: Withdrawing money, on a phone
     Given Ayşe uses a phone
     And Ayşe has a wallet with 1,000.00 TRY

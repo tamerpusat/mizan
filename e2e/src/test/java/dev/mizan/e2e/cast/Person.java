@@ -7,9 +7,12 @@ import dev.mizan.e2e.browser.Browser;
 import dev.mizan.e2e.browser.Device;
 import dev.mizan.e2e.config.Settings;
 import dev.mizan.e2e.pages.OperationsPage;
+import dev.mizan.e2e.pages.PaymentPage;
 import dev.mizan.e2e.pages.Screen;
 import dev.mizan.e2e.pages.SignInPage;
 import dev.mizan.e2e.pages.WalletsPage;
+import dev.mizan.e2e.text.Money;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -19,6 +22,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import org.awaitility.Awaitility;
 
 /**
  * Someone in a scenario. Their account, wallets and browser come into being when a step first needs them, so
@@ -64,6 +68,22 @@ public final class Person implements AutoCloseable {
         return wallets.computeIfAbsent(currency, missing -> api.openWallet(account(), missing));
     }
 
+    /**
+     * Pays at the bank, without a browser. The bank has to be told about a new wallet, and tells when the money has
+     * arrived. Both take a moment.
+     */
+    public void addMoney(Money money, int times) {
+        var wallet = wallet(money.currency());
+        var expected = api.balance(account(), wallet).add(money.amount().multiply(BigDecimal.valueOf(times)));
+
+        for (var i = 0; i < times; i++) {
+            Awaitility.await("The bank should have heard of the wallet")
+                    .until(() -> api.startTopUp(account(), wallet, money), Optional::isPresent)
+                    .ifPresent(api::payAtBank);
+        }
+        Awaitility.await("The money should have arrived").until(() -> api.balance(account(), wallet), expected::equals);
+    }
+
     /** The browser of this person. It opens the site signed in, unless an earlier step came another way. */
     public Browser browser() {
         if (browser == null) {
@@ -100,6 +120,10 @@ public final class Person implements AutoCloseable {
 
     public WalletsPage walletsPage() {
         return new WalletsPage(browser().ui());
+    }
+
+    public PaymentPage paymentPage() {
+        return new PaymentPage(browser().ui());
     }
 
     public OperationsPage operationsPage() {

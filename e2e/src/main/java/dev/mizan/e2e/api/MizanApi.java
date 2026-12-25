@@ -11,10 +11,14 @@ import io.qameta.allure.restassured.AllureRestAssured;
 import io.restassured.builder.RequestSpecBuilder;
 import io.restassured.common.mapper.TypeRef;
 import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
+import java.math.BigDecimal;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.Getter;
 
@@ -55,8 +59,52 @@ public final class MizanApi {
                 .as(Wallet.class);
     }
 
-    public void deposit(Account owner, Wallet wallet, Money money) {
-        post(owner, "/wallets/" + wallet.id() + "/deposits", Map.of("amount", money.amount()), 201);
+    /**
+     * Starts to add money.
+     *
+     * @return where to pay. Nothing if the wallet is so new that not every service has heard of it
+     */
+    public Optional<String> startTopUp(Account owner, Wallet wallet, Money money) {
+        var response = send(owner, "/top-ups", Map.of("walletId", wallet.id(), "amount", money.amount()));
+        return response.statusCode() == 404
+                ? Optional.empty()
+                : Optional.of(response.then()
+                        .statusCode(201)
+                        .extract()
+                        .as(StartedTopUp.class)
+                        .paymentPage());
+    }
+
+    /** Clicks on "pay", as far as the bank can tell. */
+    public void payAtBank(String paymentPage) {
+        given(anonymous)
+                .filter(new AllureRestAssured())
+                .contentType(ContentType.URLENC)
+                // It is an address already, with a signature that would not fit any more if something was changed.
+                .urlEncodingEnabled(false)
+                .redirects()
+                .follow(false)
+                .formParam("decision", "pay")
+                .post(paymentPage)
+                .then()
+                .statusCode(302);
+    }
+
+    /** Is asked again and again while something is on its way, so it is not shown in the report. */
+    public BigDecimal balance(Account owner, Wallet wallet) {
+        return given(anonymous)
+                .auth()
+                .oauth2(owner.accessToken())
+                .get("/api/v1/wallets")
+                .then()
+                .statusCode(200)
+                .extract()
+                .as(new TypeRef<List<WalletBalance>>() {})
+                .stream()
+                .filter(balance -> balance.id().equals(wallet.id()))
+                .map(balance -> balance.balance().setScale(2))
+                .findFirst()
+                .orElseThrow();
     }
 
     public void withdraw(Account owner, Wallet wallet, Money money, String iban) {
@@ -111,6 +159,10 @@ public final class MizanApi {
     }
 
     private ValidatableResponse post(Account account, String path, Object body, int expectedStatus) {
+        return send(account, path, body).then().statusCode(expectedStatus);
+    }
+
+    private Response send(Account account, String path, Object body) {
         latestTrace = UUID.randomUUID().toString().replace("-", "");
         return given(anonymous)
                 .filter(new AllureRestAssured())
@@ -119,11 +171,15 @@ public final class MizanApi {
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .header("traceparent", "00-%s-%s-01".formatted(latestTrace, latestTrace.substring(16)))
                 .body(body)
-                .post("/api/v1" + path)
-                .then()
-                .statusCode(expectedStatus);
+                .post("/api/v1" + path);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record SignedInUser(String accessToken) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record StartedTopUp(String paymentPage) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record WalletBalance(String id, BigDecimal balance) {}
 }

@@ -1,4 +1,3 @@
-using Mizan.Ledger.Domain.Transactions;
 
 namespace Mizan.Ledger.UnitTests.Domain;
 

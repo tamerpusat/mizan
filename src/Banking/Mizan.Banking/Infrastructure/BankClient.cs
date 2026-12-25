@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
+using Mizan.Banking.Domain;
 using Mizan.Banking.Domain.Payouts;
+using Mizan.Banking.Domain.TopUps;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
 
@@ -9,45 +11,84 @@ namespace Mizan.Banking.Infrastructure;
 /// <summary>Speaks the language of the bank, so that nobody else has to.</summary>
 internal sealed partial class BankClient(HttpClient http, ILogger<BankClient> logger) : IBank
 {
-    public async Task<BankAnswer> OrderAsync(TransferOrder order, CancellationToken cancellationToken)
+    public Task<BankAnswer> OrderAsync(TransferOrder order, CancellationToken cancellationToken) => AskAsync(
+        order.Reference,
+        () => http.PostAsJsonAsync(
+            "v1/transfers",
+            new Request(order.Reference, order.Amount, order.Currency, order.Iban, order.RecipientName),
+            cancellationToken),
+        async response => response.StatusCode switch
+        {
+            HttpStatusCode.OK or HttpStatusCode.Created => ReadTransfer(await ReadAsync(response, cancellationToken)),
+
+            // The bank has understood the order, and will never carry it out.
+            HttpStatusCode.UnprocessableEntity => Rejection(await ReadAsync(response, cancellationToken)),
+
+            var status => throw Unexpected(status),
+        },
+        cancellationToken);
+
+    public Task<PaymentState> FindPaymentAsync(Guid reference, CancellationToken cancellationToken) => AskAsync(
+        reference,
+        () => http.GetAsync(new Uri($"v1/payments/{reference}", UriKind.Relative), cancellationToken),
+        async response => response.StatusCode switch
+        {
+            HttpStatusCode.OK => ReadPayment(await ReadAsync(response, cancellationToken)),
+
+            // The bank only hears of a payment when the customer gets there.
+            HttpStatusCode.NotFound => PaymentState.Open,
+
+            var status => throw Unexpected(status),
+        },
+        cancellationToken);
+
+    private async Task<T> AskAsync<T>(
+        Guid reference,
+        Func<Task<HttpResponseMessage>> ask,
+        Func<HttpResponseMessage, Task<T>> understand,
+        CancellationToken cancellationToken)
     {
         try
         {
-            using var response = await http.PostAsJsonAsync(
-                "v1/transfers",
-                new Request(order.Reference, order.Amount, order.Currency, order.Iban, order.RecipientName),
-                cancellationToken);
-
-            return response.StatusCode switch
-            {
-                HttpStatusCode.OK or HttpStatusCode.Created => Read(await ReadAsync(response, cancellationToken)),
-
-                // The bank has understood the order, and will never carry it out.
-                HttpStatusCode.UnprocessableEntity => Rejection(await ReadAsync(response, cancellationToken)),
-
-                // Anything else is not about this order. A wrong key, for example, is no reason to send the money back.
-                var status => throw new HttpRequestException($"The bank has answered with {(int)status}.", null, status),
-            };
+            using var response = await ask();
+            return await understand(response);
         }
         catch (Exception exception) when (
             exception is HttpRequestException or JsonException or TimeoutRejectedException or BrokenCircuitException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            LogNoAnswer(exception, order.Reference);
+            LogNoAnswer(exception, reference);
             throw new BankUnavailableException("The bank has not given a usable answer.", exception);
         }
     }
 
-    private static BankAnswer Read(Response transfer) => transfer.Status switch
+    private static BankAnswer ReadTransfer(Response transfer) => transfer.Status switch
     {
         "pending" => new BankAnswer(PayoutStatus.Accepted),
         "executed" => new BankAnswer(PayoutStatus.Completed),
         "rejected" => Rejection(transfer),
-        var status => throw new JsonException($"The bank says that the transfer is {status}, and nobody here knows what that means."),
+        var status => throw Unknown(status),
+    };
+
+    private static PaymentState ReadPayment(Response payment) => payment.Status switch
+    {
+        "open" => PaymentState.Open,
+        "succeeded" => PaymentState.Paid,
+        "failed" => PaymentState.Failed,
+        var status => throw Unknown(status),
     };
 
     private static BankAnswer Rejection(Response transfer) =>
         new(PayoutStatus.Rejected, ReasonCode.Meaning(transfer.Reason));
+
+    /// <summary>
+    /// This is not about the single matter. A wrong key, for example, is no reason to send somebody's money back.
+    /// </summary>
+    private static HttpRequestException Unexpected(HttpStatusCode status) =>
+        new($"The bank has answered with {(int)status}.", inner: null, status);
+
+    private static JsonException Unknown(string status) =>
+        new($"The bank says \"{status}\", and nobody here knows what that means.");
 
     private static async Task<Response> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
         await response.Content.ReadFromJsonAsync<Response>(cancellationToken) ?? throw new JsonException("The answer is empty.");

@@ -17,9 +17,8 @@ public sealed class ContractTests(LedgerApi api) : IClassFixture<LedgerApi>
         var backOffice = await api.SignInAsOperatorAsync();
 
         var transfer = await (await ayse.TransferAsync(baris, 60)).ReadReceiptAsync();
-        await ReverseAsync(transfer.TransactionId);
-        var deposit = await (await baris.DepositAsync(25.50m)).ReadReceiptAsync();
-        await ReverseAsync(deposit.TransactionId);
+        await PostAsync($"transactions/{transfer.TransactionId}/reversal", new { Reason = "A mistake" });
+        var deposit = await api.DepositAsync(baris, 25.50m);
         var paidOut = await (await ayse.WithdrawAsync(20)).ReadReceiptAsync();
         await FollowAsync<CompleteWithdrawalMessage>(new { paidOut.TransactionId });
         var returned = await (await ayse.WithdrawAsync(30)).ReadReceiptAsync();
@@ -29,13 +28,13 @@ public sealed class ContractTests(LedgerApi api) : IClassFixture<LedgerApi>
 
         Contract.ShouldBeKeptBy("ledger", new Dictionary<string, ReceivedMessage>
         {
-            ["a deposit"] = await HearAsync<MoneyDepositedMessage>(message => message.TransactionId == deposit.TransactionId),
+            ["a deposit"] = await HearAsync<MoneyDepositedMessage>(message => message.TransactionId == deposit),
             ["a transfer"] = await HearAsync<MoneyTransferredMessage>(_ => true),
-            ["a transfer that is reversed"] = await HearAsync<TransactionReversedMessage>(message => message.To is not null),
-            ["a deposit that is reversed"] = await HearAsync<TransactionReversedMessage>(message => message.To is null),
+            ["a transfer that is reversed"] = await HearAsync<TransactionReversedMessage>(_ => true),
             ["a withdrawal"] = await api.Banking.HearAsWrittenAsync<WithdrawalRequestedMessage>(_ => true),
             ["a withdrawal that was paid out"] = await HearAsync<WithdrawalCompletedMessage>(_ => true),
             ["a withdrawal that could not be paid out"] = await HearAsync<WithdrawalReturnedMessage>(_ => true),
+            ["a new wallet"] = await api.Banking.HearAsWrittenAsync<WalletOpenedMessage>(_ => true),
             ["a wallet that is frozen"] = await HearAsync<WalletFrozenMessage>(_ => true),
             ["a wallet that is unfrozen"] = await HearAsync<WalletUnfrozenMessage>(_ => true),
         });
@@ -46,9 +45,6 @@ public sealed class ContractTests(LedgerApi api) : IClassFixture<LedgerApi>
             MessageNameAttribute.Of(typeof(T)),
             JsonSerializer.Serialize(message, JsonSerializerOptions.Web),
             DateTimeOffset.UtcNow);
-
-        Task ReverseAsync(Guid transactionId) =>
-            PostAsync($"transactions/{transactionId}/reversal", new { Reason = "A mistake" });
 
         async Task PostAsync(string url, object? body = null) => (await backOffice.PostAsJsonAsync(
             $"/api/v1/operations/{url}", body, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();

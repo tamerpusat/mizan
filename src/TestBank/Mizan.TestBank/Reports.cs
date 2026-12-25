@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -56,7 +55,7 @@ public sealed partial class Reporter(
         var body = JsonSerializer.SerializeToUtf8Bytes(report, JsonSerializerOptions.Web);
         using var request = new HttpRequestMessage(HttpMethod.Post, options.Value.ReportTo) { Content = new ByteArrayContent(body) };
         request.Content.Headers.ContentType = new("application/json");
-        request.Headers.Add("Bank-Signature", Sign(options.Value.WebhookSecret, clock.GetUtcNow().ToUnixTimeSeconds(), body));
+        request.Headers.Add("Bank-Signature", Sign(options.Value.Secret, clock.GetUtcNow().ToUnixTimeSeconds(), body));
 
         try
         {
@@ -72,11 +71,10 @@ public sealed partial class Reporter(
     }
 
     /// <summary>The time is signed as well, so that nobody can send an old report again.</summary>
-    public static string Sign(string secret, long seconds, byte[] body)
+    private static string Sign(string secret, long seconds, byte[] body)
     {
         byte[] signed = [.. Encoding.ASCII.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{seconds}.")), .. body];
-        var signature = Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), signed));
-        return string.Create(CultureInfo.InvariantCulture, $"t={seconds},v1={signature}");
+        return string.Create(CultureInfo.InvariantCulture, $"t={seconds},v1={Signature.Of(signed, secret)}");
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Nobody wants to hear {Type} {Id}")]

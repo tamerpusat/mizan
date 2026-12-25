@@ -53,16 +53,22 @@ public sealed class Wallet : LedgerAccount
 
     public WalletIdentity Identity => new(Id, Number, Owner);
 
-    public static Wallet Open(User owner, Currency currency, DateTimeOffset now) => new(
-        Guid.CreateVersion7(now),
-        WalletNumber.Generate(),
-        new WalletOwner(owner.Id, owner.FullName),
-        Money.Zero(currency),
-        Money.Of(DefaultDailyTransferLimit, currency),
-        WalletStatus.Active,
-        frozenForCase: null,
-        riskRequestedAt: null,
-        now);
+    public static Wallet Open(User owner, Currency currency, DateTimeOffset now)
+    {
+        var opened = new Wallet(
+            Guid.CreateVersion7(now),
+            WalletNumber.Generate(),
+            new WalletOwner(owner.Id, owner.FullName),
+            Money.Zero(currency),
+            Money.Of(DefaultDailyTransferLimit, currency),
+            WalletStatus.Active,
+            frozenForCase: null,
+            riskRequestedAt: null,
+            now);
+
+        opened.Raise(new WalletOpened(Guid.CreateVersion7(now), now, opened.Identity, currency));
+        return opened;
+    }
 
     /// <summary>Rebuilds a stored wallet.</summary>
     public static Wallet Restore(

@@ -1,5 +1,6 @@
 using Mizan.Ledger.Application.Messages;
 using Mizan.Ledger.Domain.Transactions;
+using Mizan.Ledger.Domain.Users;
 using Mizan.Ledger.Domain.Wallets;
 using Mizan.UseCases.Messaging;
 using NSubstitute;
@@ -16,7 +17,7 @@ public sealed class EventPublisherTests
     [Fact]
     public void A_deposit()
     {
-        var deposit = LedgerTransaction.Deposit(Settlement(), _ayse, Lira(250), Actor, Now).Value;
+        var deposit = Deposit(Settlement(), _ayse, 250);
 
         PublishedFor(deposit).ShouldBe(new MoneyDepositedMessage(deposit.Id, 250, "TRY", Told(_ayse)));
     }
@@ -41,18 +42,6 @@ public sealed class EventPublisherTests
             new TransactionReversedMessage(reversal.Id, transfer.Id, 40, "TRY", Told(_baris), Told(_ayse)));
     }
 
-    [Fact]
-    public void A_deposit_that_is_reversed_goes_to_nobody()
-    {
-        var settlement = Settlement();
-        var deposit = LedgerTransaction.Deposit(settlement, _ayse, Lira(250), Actor, Now).Value;
-
-        var reversal = LedgerTransaction.Reverse(deposit, [settlement, _ayse], "Mistake", Actor, Now).Value;
-
-        PublishedFor(reversal).ShouldBe(
-            new TransactionReversedMessage(reversal.Id, deposit.Id, 250, "TRY", Told(_ayse), To: null));
-    }
-
     /// <summary>Whoever has to pay the money out needs the whole number of the account, and nobody else gets it.</summary>
     [Fact]
     public void A_withdrawal_and_what_the_bank_makes_of_it()
@@ -67,6 +56,16 @@ public sealed class EventPublisherTests
 
         PublishedFor(LedgerTransaction.Return(withdrawal, _ayse, house, "AccountClosed", Now)).ShouldBe(
             new WithdrawalReturnedMessage(withdrawal.Id, 40, "TRY", Told(_ayse), "AccountClosed"));
+    }
+
+    [Fact]
+    public void A_new_wallet()
+    {
+        var owner = User.Register(new EmailAddress("ayse@mizan.test"), "Ayşe Yılmaz", "hash", UserRole.Customer, Now);
+
+        var wallet = Wallet.Open(owner, Currency.Eur, Now);
+
+        PublishedFor(wallet).ShouldBe(new WalletOpenedMessage(Told(wallet), "EUR"));
     }
 
     [Fact]

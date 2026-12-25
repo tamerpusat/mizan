@@ -3,8 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Mizan.Database;
 using Mizan.Ledger.Application;
+using Mizan.Ledger.Application.Messages;
 using Mizan.Ledger.Application.Payments;
-using Mizan.Ledger.Application.Payments.DepositMoney;
 using Mizan.Ledger.Application.Payments.TransferMoney;
 using Mizan.Ledger.Application.Wallets;
 using Mizan.Ledger.Application.Wallets.OpenWallet;
@@ -31,6 +31,7 @@ internal sealed class ApplicationHost : IAsyncDisposable
             .AddPersistence(connectionString)
             .AddMessaging("ledger", "amqp://nowhere")
             .AddOutbox()
+            .AddInbox(typeof(EventPublisher).Assembly)
             .AddSingleton<TimeProvider>(Clock)
             .AddScoped<TestUser>()
             .AddScoped<ICurrentUser>(provider => provider.GetRequiredService<TestUser>())
@@ -61,9 +62,7 @@ internal sealed class ApplicationHost : IAsyncDisposable
         WalletSummary wallet = (await SendAsync(owner.Id, new OpenWalletCommand("TRY"))).Value;
         if (balance > 0)
         {
-            var deposited = await SendAsync(
-                owner.Id, new DepositMoneyCommand(wallet.Id, balance, Guid.NewGuid().ToString()));
-            deposited.IsSuccess.ShouldBeTrue();
+            await _services.DepositAsync(wallet.Id, balance);
         }
 
         return new TestWallet(wallet.Id, wallet.Number, owner.Id);

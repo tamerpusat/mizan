@@ -55,64 +55,6 @@
     {
       "contents": {
         "content": {
-          "amount": 30,
-          "currency": "TRY",
-          "from": {
-            "ownerId": "a5e00000-0000-4000-8000-000000000001"
-          },
-          "to": null
-        },
-        "contentType": "application/json",
-        "encoded": false
-      },
-      "description": "a deposit that is reversed",
-      "matchingRules": {
-        "body": {
-          "$.amount": {
-            "combine": "AND",
-            "matchers": [
-              {
-                "match": "number"
-              }
-            ]
-          },
-          "$.currency": {
-            "combine": "AND",
-            "matchers": [
-              {
-                "match": "regex",
-                "regex": "^[A-Z]{3}$"
-              }
-            ]
-          },
-          "$.from.ownerId": {
-            "combine": "AND",
-            "matchers": [
-              {
-                "match": "regex",
-                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-              }
-            ]
-          },
-          "$.to": {
-            "combine": "AND",
-            "matchers": [
-              {
-                "match": "null"
-              }
-            ]
-          }
-        }
-      },
-      "metadata": {
-        "name": "ledger.events.transaction-reversed.v1"
-      },
-      "pending": false,
-      "type": "Asynchronous/Messages"
-    },
-    {
-      "contents": {
-        "content": {
           "amount": 120,
           "currency": "TRY",
           "from": {

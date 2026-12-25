@@ -1,6 +1,4 @@
-using Mizan.SharedKernel;
-
-namespace Mizan.Ledger.Domain.Transactions;
+namespace Mizan.SharedKernel;
 
 /// <summary>A supported ISO 4217 currency. All of them have two decimal places.</summary>
 public sealed record Currency

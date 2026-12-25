@@ -39,7 +39,7 @@ public sealed class EventPublisher(IMessageSender messages)
             reversed.Amount.Amount,
             reversed.Amount.Currency.Code,
             From(reversed.From),
-            reversed.To is null ? null : From(reversed.To)),
+            From(reversed.To)),
 
         WithdrawalRequested requested => new WithdrawalRequestedMessage(
             requested.TransactionId,
@@ -57,6 +57,8 @@ public sealed class EventPublisher(IMessageSender messages)
             returned.Amount.Currency.Code,
             From(returned.From),
             returned.Reason),
+
+        WalletOpened opened => new WalletOpenedMessage(From(opened.Wallet), opened.Currency.Code),
 
         WalletFrozen frozen => new WalletFrozenMessage(From(frozen.Wallet), frozen.Currency.Code),
 

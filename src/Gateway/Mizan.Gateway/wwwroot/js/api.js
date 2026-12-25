@@ -3,8 +3,9 @@ import { session } from './session.js';
 
 /** Why a request was refused. The code says what the user is told, in their own language. */
 export class ApiError extends Error {
-  constructor(code, { detail, errors = {} } = {}) {
+  constructor(code, { detail, status, errors = {} } = {}) {
     super(explain({ code, message: detail }));
+    this.status = status;
     this.fields = errors;
   }
 }
@@ -51,7 +52,7 @@ async function send(method, path, { body, idempotencyKey } = {}) {
   if ([502, 504].includes(response.status) && idempotencyKey) throw new ApiError('Network.PaymentUnconfirmed');
 
   const problem = await response.json().catch(() => ({}));
-  throw new ApiError(problem.code, problem);
+  throw new ApiError(problem.code, { ...problem, status: response.status });
 }
 
 const query = (parameters) =>
@@ -64,8 +65,8 @@ export const api = {
   wallets: () => send('GET', '/wallets'),
   openWallet: (currency) => send('POST', '/wallets', { body: { currency } }),
   statement: (walletId, before) => send('GET', `/wallets/${walletId}/statement?${query({ limit: 10, before })}`),
-  deposit: (walletId, amount, idempotencyKey) =>
-    send('POST', `/wallets/${walletId}/deposits`, { body: { amount }, idempotencyKey }),
+  startTopUp: (walletId, amount) => send('POST', '/top-ups', { body: { walletId, amount } }),
+  topUp: (id) => send('GET', `/top-ups/${encodeURIComponent(id)}`),
   withdraw: (walletId, body, idempotencyKey) =>
     send('POST', `/wallets/${walletId}/withdrawals`, { body, idempotencyKey }),
   transfer: (body, idempotencyKey) => send('POST', '/transfers', { body, idempotencyKey }),

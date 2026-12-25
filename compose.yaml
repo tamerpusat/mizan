@@ -154,7 +154,7 @@ services:
     volumes:
       - risk-data:/var/lib/postgresql/data
 
-  # Has money paid out by a bank, and finds out what has become of it.
+  # Talks to the bank: about money that customers have paid, and about money that they want back.
   banking:
     <<: [*application, *can-wait]
     build:
@@ -185,8 +185,9 @@ services:
     volumes:
       - banking-data:/var/lib/postgresql/data
 
-  # In place of a real bank. It moves no money, and it can lose answers, repeat itself and refuse: the last four digits of
-  # the account decide what it does (src/TestBank/Mizan.TestBank/Habit.cs).
+  # In place of a real bank. It moves no money, and it can lose answers, repeat itself and refuse. Customers choose that on
+  # its payment page, and when it has to pay, the last four digits of the account decide
+  # (src/TestBank/Mizan.TestBank/Habit.cs).
   test-bank:
     <<: [*application, *can-wait]
     build:

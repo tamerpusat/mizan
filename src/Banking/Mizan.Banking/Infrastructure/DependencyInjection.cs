@@ -1,8 +1,10 @@
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
+using Mizan.Banking.Application;
 using Mizan.Banking.Application.Payouts;
-using Mizan.Banking.Domain.Payouts;
+using Mizan.Banking.Application.TopUps;
+using Mizan.Banking.Domain;
 using OpenTelemetry.Metrics;
 using Polly;
 
@@ -10,6 +12,10 @@ namespace Mizan.Banking.Infrastructure;
 
 internal static class DependencyInjection
 {
+    /// <summary>Every payout has to be taken to the bank. Most of the others are settled by what it reports on its own.</summary>
+    private const int PayoutsAtOnce = 4;
+    private const int TopUpsAtOnce = 2;
+
     public static IServiceCollection AddInfrastructure(this IServiceCollection services)
     {
         services.AddOptions<BankOptions>()
@@ -17,16 +23,27 @@ internal static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddSingleton(provider =>
-            new PayoutTiming(provider.GetRequiredService<IOptions<BankOptions>>().Value.AskAgainAfter));
+            new BankTiming(provider.GetRequiredService<IOptions<BankOptions>>().Value.AskAgainAfter));
 
         services.AddSingleton<WebhookSignature>();
-        services.AddScoped<PayoutDesk>();
+        services.AddSingleton<IPaymentPage, PaymentPage>();
         services.AddBankClient();
         services.ConfigureOpenTelemetryMeterProvider(metrics => metrics.AddMeter("System.Net.Http"));
-        for (var i = 0; i < PayoutWorker.AtOnce; i++)
+
+        return services
+            .AddDesk<PayoutDesk, PayoutWorker>(PayoutsAtOnce)
+            .AddDesk<TopUpDesk, TopUpWorker>(TopUpsAtOnce);
+    }
+
+    private static IServiceCollection AddDesk<TDesk, TWorker>(this IServiceCollection services, int atOnce)
+        where TDesk : class, IBankDesk
+        where TWorker : DeskWorker<TDesk>
+    {
+        services.AddScoped<TDesk>();
+        for (var i = 0; i < atOnce; i++)
         {
             // Not AddHostedService, which would ignore the second one.
-            services.AddSingleton<IHostedService, PayoutWorker>();
+            services.AddSingleton<IHostedService, TWorker>();
         }
 
         return services;

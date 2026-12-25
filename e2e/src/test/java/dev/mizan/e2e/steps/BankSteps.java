@@ -13,7 +13,7 @@ import io.cucumber.java.en.When;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 
-/** Money that leaves for a bank, and whatever the bank makes of it. */
+/** Money that comes from a bank or goes there, and whatever the bank makes of it. */
 @RequiredArgsConstructor
 public final class BankSteps {
     /** A bank needs a moment, and one that forgets to report is only asked after ten seconds. */
@@ -43,6 +43,29 @@ public final class BankSteps {
     @When("{person} withdraws {money} to the IBAN {string}")
     public void withdraws(Person person, Money money, String iban) {
         person.walletsPage().select(money.currency()).withdraw(money.amount().toPlainString(), iban);
+    }
+
+    @When("{person} pays at the bank")
+    public void pays(Person person) {
+        person.paymentPage().pay(person.bankAccount().code());
+    }
+
+    @When("{person} cancels at the bank")
+    public void cancels(Person person) {
+        person.paymentPage().cancel();
+    }
+
+    @Then("the bank asks {person} for {money}")
+    public void asksFor(Person person, Money expected) {
+        eventually(person.paymentPage(), page -> assertThat(page.amount()).isEqualTo(expected));
+    }
+
+    @Then("{person} is told after a while {text}")
+    public void isToldAfterAWhile(Person person, String message) {
+        eventually(
+                person.screen(),
+                PATIENCE_WITH_A_BANK,
+                screen -> assertThat(screen.messages()).contains(message));
     }
 
     @Then("{person} is notified after a while {text}")

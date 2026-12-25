@@ -1,9 +1,12 @@
 using System.Globalization;
+using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Mizan.Banking.Application.Messages;
+using Mizan.Banking.Domain.Wallets;
 using Mizan.Banking.Tests;
 using Mizan.UseCases.Messaging;
 
@@ -42,11 +45,38 @@ public class BankingApi(PostgresServer postgres, BrokerServer rabbit, TestIssuer
             "banking",
             MessageNameAttribute.Of(typeof(WithdrawalRequested)),
             JsonSerializer.Serialize(
-                new WithdrawalRequested(id, 60, "TRY", new WalletInMessage("Ayşe Yılmaz"), iban), JsonSerializerOptions.Web),
+                new WithdrawalRequested(id, 60, "TRY", new Payee("Ayşe Yılmaz"), iban), JsonSerializerOptions.Web),
             DateTimeOffset.UtcNow,
             traceParent);
         return id;
     }
+
+    /// <summary>The ledger tells about a wallet, and this waits until the news has arrived.</summary>
+    public async Task<TestWallet> HearAboutWalletAsync(string currency = "TRY")
+    {
+        var wallet = new TestWallet(Guid.NewGuid(), Guid.NewGuid());
+        await HearNewsAsync<WalletOpened>(wallet, DateTimeOffset.UtcNow, currency);
+        await WaitUntilKnownAsync(wallet, isFrozen: false);
+        return wallet;
+    }
+
+    /// <typeparam name="T">What has happened to it.</typeparam>
+    internal Task HearNewsAsync<T>(TestWallet wallet, DateTimeOffset occurredAt, string currency = "TRY") => ReceiveAsync(
+        MessageNameAttribute.Of(typeof(T)),
+        $$"""{ "wallet": { "walletId": "{{wallet.Id}}", "ownerId": "{{wallet.OwnerId}}" }, "currency": "{{currency}}" }""",
+        occurredAt);
+
+    public Task WaitUntilKnownAsync(TestWallet wallet, bool isFrozen) => Eventually.GetAsync(
+        async () =>
+        {
+            await using var scope = Services.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<IWalletDirectory>().FindAsync(wallet.Id, Cancellation);
+        },
+        known => known?.IsFrozen == isFrozen);
+
+    public Task<HttpResponseMessage> StartTopUpAsync(TestWallet wallet, decimal amount, Guid? customer = null) =>
+        CreateClientFor(customer ?? wallet.OwnerId).PostAsJsonAsync(
+            "/api/v1/top-ups", new { walletId = wallet.Id, amount }, Cancellation);
 
     /// <summary>What the bank reports on its own.</summary>
     public Task<HttpResponseMessage> ReportAsync(string type, object data, Guid? id = null, string secret = Secret) =>
@@ -80,11 +110,16 @@ public class BankingApi(PostgresServer postgres, BrokerServer rabbit, TestIssuer
         base.ConfigureWebHost(builder);
         builder.UseSetting("Bank:Address", bank.Address);
         builder.UseSetting("Bank:ApiKey", FakeBank.ApiKey);
-        builder.UseSetting("Bank:WebhookSecret", Secret);
+        builder.UseSetting("Bank:PaymentPage", "https://bank.test/pay");
+        builder.UseSetting("Bank:ReturnTo", "https://mizan.test/");
+        builder.UseSetting("Bank:Secret", Secret);
         builder.UseSetting("Bank:AskAgainAfter", AskAgainAfter.ToString());
         builder.UseSetting("Bank:Patience", Patience.ToString());
     }
 }
+
+/// <summary>A wallet in the ledger, as far as this service knows it.</summary>
+public sealed record TestWallet(Guid Id, Guid OwnerId);
 
 /// <summary>Does not wait for long, neither for an answer nor for a report.</summary>
 public sealed class ImpatientBankingApi(PostgresServer postgres, BrokerServer rabbit, TestIssuer issuer, FakeBank bank)

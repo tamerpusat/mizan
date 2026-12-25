@@ -6,6 +6,156 @@
     {
       "contents": {
         "content": {
+          "currency": "EUR",
+          "wallet": {
+            "ownerId": "a5e00000-0000-4000-8000-000000000009",
+            "walletId": "a5e00000-0000-4000-8000-000000000001"
+          }
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a new wallet",
+      "matchingRules": {
+        "body": {
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.wallet.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.wallet.walletId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.wallet-opened.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "currency": "TRY",
+          "wallet": {
+            "ownerId": "f402e000-0000-4000-8000-000000000009",
+            "walletId": "f402e000-0000-4000-8000-000000000001"
+          }
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a wallet that is frozen",
+      "matchingRules": {
+        "body": {
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.wallet.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.wallet.walletId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.wallet-frozen.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "currency": "TRY",
+          "wallet": {
+            "ownerId": "f402e000-0000-4000-8000-000000000009",
+            "walletId": "f402e000-0000-4000-8000-000000000001"
+          }
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a wallet that is unfrozen",
+      "matchingRules": {
+        "body": {
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.wallet.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.wallet.walletId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.wallet-unfrozen.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
           "amount": 60.5,
           "currency": "TRY",
           "from": {

@@ -33,9 +33,8 @@ internal sealed class ReverseTransactionHandler(
             return LedgerErrors.AlreadyReversed;
         }
 
-        var accounts = await ledger.GetHouseAccountsAsync(original.Amount.Currency, cancellationToken);
         var posted = LedgerTransaction.Reverse(
-            original, [accounts.Settlement, .. affected], command.Reason, currentUser.Id, clock.GetUtcNow());
+            original, affected, command.Reason, currentUser.Id, clock.GetUtcNow());
         if (posted.IsFailure)
         {
             return posted.Error;

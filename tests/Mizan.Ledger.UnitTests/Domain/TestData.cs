@@ -49,6 +49,9 @@ internal static class TestData
             Actor,
             Now);
 
+    public static LedgerTransaction Deposit(SettlementAccount settlement, Wallet wallet, decimal amount) =>
+        LedgerTransaction.Deposit(Guid.NewGuid(), settlement, wallet, Money.Of(amount, settlement.Currency), Now);
+
     public static Result<LedgerTransaction> Withdraw(
         Wallet wallet, HouseAccounts house, decimal amount, decimal alreadySent = 0) =>
         LedgerTransaction.Withdraw(

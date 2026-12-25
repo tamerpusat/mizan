@@ -22,11 +22,8 @@ public static class LedgerErrors
     public static readonly Error AlreadyReversed =
         Error.Conflict("Ledger.AlreadyReversed", "This transaction has already been reversed.");
 
-    public static readonly Error CannotReverseReversal =
-        Error.BusinessRule("Ledger.CannotReverseReversal", "A reversal cannot itself be reversed.");
-
-    public static readonly Error CannotReverseWithdrawal =
-        Error.BusinessRule("Ledger.CannotReverseWithdrawal", "Only the bank can say what becomes of a withdrawal.");
+    public static readonly Error NotReversible =
+        Error.BusinessRule("Ledger.NotReversible", "Only a transfer between two customers can be reversed.");
 
     public static readonly Error InvalidIban =
         Error.Validation("Withdrawal.InvalidIban", "This is not a valid IBAN. Check it for typing mistakes.");

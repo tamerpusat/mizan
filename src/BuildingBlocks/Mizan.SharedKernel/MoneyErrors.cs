@@ -1,6 +1,4 @@
-using Mizan.SharedKernel;
-
-namespace Mizan.Ledger.Domain.Transactions;
+namespace Mizan.SharedKernel;
 
 public static class MoneyErrors
 {

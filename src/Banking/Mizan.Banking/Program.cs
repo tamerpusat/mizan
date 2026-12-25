@@ -22,6 +22,7 @@ var app = builder.Build();
 await app.MigrateDatabaseAsync();
 
 app.UseServiceDefaults();
+app.MapTopUps();
 app.MapBankWebhook();
 
 await app.RunAsync();

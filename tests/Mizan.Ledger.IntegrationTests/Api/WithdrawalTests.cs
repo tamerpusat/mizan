@@ -173,7 +173,7 @@ public sealed class WithdrawalTests(LedgerApi api) : IClassFixture<LedgerApi>
         var response = await backOffice.PostAsJsonAsync(
             $"/api/v1/operations/transactions/{id}/reversal", new { Reason = "They asked for it" }, Cancellation);
 
-        await response.ShouldBeRefusedAsync(HttpStatusCode.UnprocessableEntity, "Ledger.CannotReverseWithdrawal");
+        await response.ShouldBeRefusedAsync(HttpStatusCode.UnprocessableEntity, "Ledger.NotReversible");
         (await ayse.GetBalanceAsync()).ShouldBe(40);
     }
 

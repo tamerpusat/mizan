@@ -22,13 +22,15 @@ internal static class BankWebhook
     {
         ["transfer.executed"] = MessageNameAttribute.Of(typeof(TransferExecuted)),
         ["transfer.rejected"] = MessageNameAttribute.Of(typeof(TransferRejected)),
+        ["payment.succeeded"] = MessageNameAttribute.Of(typeof(PaymentSucceeded)),
+        ["payment.failed"] = MessageNameAttribute.Of(typeof(PaymentFailed)),
     };
 
     public static void MapBankWebhook(this IEndpointRouteBuilder app) =>
         app.MapPost(Path, ReceiveAsync)
             .WithMetadata(new RequestSizeLimitAttribute(LongestReport))
             .WithTags("Bank")
-            .WithSummary("Tell what has become of a transfer")
+            .WithSummary("Tell what has become of a transfer or a payment")
             .WithDescription("For the bank only, which signs what it says in the header Bank-Signature.")
             .Accepts<Report>("application/json")
             .ProducesProblem(StatusCodes.Status400BadRequest)

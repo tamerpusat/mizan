@@ -1,8 +1,8 @@
 import { api, ApiError } from '../api.js';
 import { h, keyedList } from '../dom.js';
-import { amountField, clearMessages, field, formMessage, onPay, readAmount, walletNumberField } from '../forms.js';
+import { amountField, clearMessages, field, formMessage, onPay, onSubmit, readAmount, walletNumberField } from '../forms.js';
 import { formatAmount, formatMoment, formatMoney, formatWalletNumber, parseAmount } from '../format.js';
-import { t } from '../i18n.js';
+import { language, t } from '../i18n.js';
 import { amountCell, columns, sheet, withdrawalProgress } from '../layout.js';
 
 /** An account at the test bank, for everybody who only wants to see how it works. */
@@ -56,7 +56,7 @@ function copyButton(text) {
 function slipBox(wallet, onMoneyMoved) {
   const slips = [
     { name: 'send', label: t('send.tab'), form: sendForm(wallet, onMoneyMoved) },
-    { name: 'deposit', label: t('deposit.tab'), form: depositForm(wallet, onMoneyMoved) },
+    { name: 'deposit', label: t('deposit.tab'), form: depositForm(wallet) },
     { name: 'withdraw', label: t('withdraw.tab'), form: withdrawForm(wallet, onMoneyMoved) },
   ];
   const tabs = slips.map(({ name, label }) =>
@@ -96,7 +96,8 @@ function sendForm(wallet, onMoneyMoved) {
   return form;
 }
 
-function depositForm(wallet, onMoneyMoved) {
+/** Leads to the bank. Nothing is in the wallet before the bank has said that the customer has paid. */
+function depositForm(wallet) {
   const form = h('form', { class: 'slip' },
     h('h2', {}, t('deposit.title')),
     amountField(wallet.currency, { 'data-testid': 'deposit-amount' }),
@@ -104,10 +105,9 @@ function depositForm(wallet, onMoneyMoved) {
     formMessage('deposit-message'),
     h('p', { class: 'hint' }, t('deposit.hint')));
 
-  onPay(form, async ({ amount }, idempotencyKey) => {
-    const receipt = await api.deposit(wallet.id, readAmount(amount), idempotencyKey);
-    onMoneyMoved();
-    return t('deposit.done', { amount: formatMoney(receipt.amount, receipt.currency) });
+  onSubmit(form, async ({ amount }) => {
+    const { paymentPage } = await api.startTopUp(wallet.id, readAmount(amount));
+    location.assign(`${paymentPage}&lang=${language.current}`);
   });
   return form;
 }

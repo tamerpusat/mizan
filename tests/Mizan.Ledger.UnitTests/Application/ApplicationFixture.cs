@@ -81,8 +81,8 @@ internal sealed class ApplicationFixture : IDisposable
 
     public IWalletRepository Wallets { get; } = Substitute.For<IWalletRepository>();
 
-    /// <summary>Puts a wallet of the current user in the repository and makes deposits to it possible.</summary>
-    public Wallet GivenMyWallet(decimal balance = 0, WalletStatus status = WalletStatus.Active)
+    /// <summary>Puts a wallet of the current user in the repository and makes withdrawals from it possible.</summary>
+    public Wallet GivenMyWallet(decimal balance = 1_000, WalletStatus status = WalletStatus.Active)
     {
         var wallet = Wallet.Restore(
             Guid.NewGuid(),
@@ -97,6 +97,8 @@ internal sealed class ApplicationFixture : IDisposable
 
         Wallets.GetForUpdateAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([wallet]);
         Ledger.GetHouseAccountsAsync(wallet.Currency, Arg.Any<CancellationToken>()).Returns(TestData.House());
+        Ledger.GetSentSinceAsync(wallet.Id, wallet.Currency, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(TestData.Lira(0));
         return wallet;
     }
 

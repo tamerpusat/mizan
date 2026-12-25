@@ -2,7 +2,8 @@ namespace Mizan.Ledger.Domain.Wallets;
 
 public interface IWalletRepository
 {
-    /// <returns>False if the owner already has a wallet in this currency.</returns>
+    /// <summary>Saves a new wallet and its domain events.</summary>
+    /// <returns>False if the owner already has a wallet in this currency. Then nothing is saved.</returns>
     Task<bool> TryAddAsync(Wallet wallet, CancellationToken cancellationToken);
 
     Task<Guid?> FindIdAsync(WalletNumber number, CancellationToken cancellationToken);

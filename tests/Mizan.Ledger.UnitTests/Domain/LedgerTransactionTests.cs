@@ -105,7 +105,7 @@ public sealed class LedgerTransactionTests
         var settlement = Settlement();
         var wallet = WalletWith(0);
 
-        var transaction = LedgerTransaction.Deposit(settlement, wallet, Lira(250), Actor, Now).Value;
+        var transaction = Deposit(settlement, wallet, 250);
 
         wallet.Balance.ShouldBe(Lira(250));
         transaction.Entries.ShouldBe(
@@ -115,15 +115,20 @@ public sealed class LedgerTransactionTests
         ]);
     }
 
+    /// <summary>It has arrived at the bank. To refuse it here would only mean that nobody knows whose it is.</summary>
     [Fact]
-    public void Deposit_to_a_frozen_wallet_is_refused() =>
-        LedgerTransaction.Deposit(Settlement(), WalletWith(0, status: WalletStatus.Frozen), Lira(10), Actor, Now)
-            .Error.ShouldBe(WalletErrors.Frozen);
+    public void Money_that_has_arrived_is_booked_even_if_the_wallet_is_frozen()
+    {
+        var wallet = WalletWith(0, status: WalletStatus.Frozen);
+
+        Deposit(Settlement(), wallet, 10);
+
+        wallet.Balance.ShouldBe(Lira(10));
+    }
 
     [Fact]
-    public void Deposit_in_another_currency_is_refused() =>
-        LedgerTransaction.Deposit(Settlement(), WalletWith(0, Currency.Eur), Lira(10), Actor, Now)
-            .Error.ShouldBe(LedgerErrors.CurrencyMismatch);
+    public void Money_in_another_currency_must_have_been_meant_for_another_wallet() =>
+        Should.Throw<InvalidOperationException>(() => Deposit(Settlement(), WalletWith(0, Currency.Eur), 10));
 
     [Fact]
     public void Reversal_puts_the_money_back_and_points_at_the_original()
@@ -166,18 +171,6 @@ public sealed class LedgerTransactionTests
         result.Error.ShouldBe(WalletErrors.InsufficientFunds);
         source.Balance.ShouldBe(Lira(40));
         destination.Balance.ShouldBe(Lira(10));
-    }
-
-    [Fact]
-    public void Reversal_cannot_be_reversed()
-    {
-        var source = WalletWith(100);
-        var destination = WalletWith(0);
-        var original = Transfer(source, destination, 60).Value;
-        var reversal = LedgerTransaction.Reverse(original, [source, destination], "Mistake", Actor, Now).Value;
-
-        LedgerTransaction.Reverse(reversal, [source, destination], "Undo", Actor, Now)
-            .Error.ShouldBe(LedgerErrors.CannotReverseReversal);
     }
 
     [Fact]
@@ -253,21 +246,32 @@ public sealed class LedgerTransactionTests
         Should.Throw<InvalidOperationException>(() => LedgerTransaction.PayOut(transfer, source, House(), Now));
     }
 
-    /// <summary>The bank may be paying at this very moment.</summary>
+    /// <summary>
+    /// What came from a bank is still there, and the bank may be paying out a withdrawal at this very moment. To change the
+    /// ledger would not change any of that.
+    /// </summary>
     [Fact]
-    public void Whatever_belongs_to_a_withdrawal_cannot_be_reversed()
+    public void Nothing_but_a_transfer_can_be_reversed()
     {
         var house = House();
-        var wallet = WalletWith(500);
-        var withdrawal = Withdraw(wallet, house, 120).Value;
-        var payout = LedgerTransaction.PayOut(withdrawal, wallet, house, Now);
-        var returned = LedgerTransaction.Return(withdrawal, wallet, house, "AccountClosed", Now);
+        var (ayse, baris) = (WalletWith(500), WalletWith(0));
+        var withdrawal = Withdraw(ayse, house, 120).Value;
+        LedgerTransaction[] others =
+        [
+            Deposit(house.Settlement, ayse, 10),
+            withdrawal,
+            LedgerTransaction.PayOut(withdrawal, ayse, house, Now),
+            LedgerTransaction.Return(withdrawal, ayse, house, "AccountClosed", Now),
+            LedgerTransaction.Reverse(Transfer(ayse, baris, 60).Value, [ayse, baris], "Mistake", Actor, Now).Value,
+        ];
 
-        foreach (var transaction in new[] { withdrawal, payout, returned })
+        foreach (var transaction in others)
         {
-            LedgerTransaction.Reverse(transaction, [house.Settlement, house.InTransit, wallet], "Mistake", Actor, Now)
-                .Error.ShouldBe(LedgerErrors.CannotReverseWithdrawal, transaction.Type.ToString());
+            LedgerTransaction.Reverse(transaction, [ayse, baris], "Mistake", Actor, Now)
+                .Error.ShouldBe(LedgerErrors.NotReversible, transaction.Type.ToString());
         }
+
+        ayse.Balance.ShouldBe(Lira(510));
     }
 
     [Fact]
@@ -308,12 +312,12 @@ public sealed class LedgerTransactionTests
 
             var result = random.Next(20) switch
             {
-                < 6 => LedgerTransaction.Deposit(house.Settlement, wallet, Lira(amount), Actor, Now),
+                < 6 => Deposit(house.Settlement, wallet, amount),
                 < 14 => Transfer(wallet, other, amount),
                 < 16 => Withdraw(wallet, house, amount),
                 < 18 when onTheirWay.Count > 0 => Finish(random.Next(onTheirWay.Count), isPaidOut: random.Next(2) == 0),
                 _ when ledger.Count > 0 => LedgerTransaction.Reverse(
-                    ledger[random.Next(ledger.Count)], [house.Settlement, .. wallets], "Random", Actor, Now),
+                    ledger[random.Next(ledger.Count)], wallets, "Random", Actor, Now),
                 _ => LedgerErrors.TransactionNotFound,
             };
 

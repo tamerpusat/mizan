@@ -50,11 +50,14 @@ public class LedgerApi(PostgresServer server, BrokerServer brokerServer) : WebAp
         var customer = new Customer(client, wallet.Id, wallet.Number, name);
         if (balance > 0)
         {
-            (await customer.DepositAsync(balance)).StatusCode.ShouldBe(HttpStatusCode.Created);
+            await DepositAsync(customer, balance);
         }
 
         return customer;
     }
+
+    /// <returns>The id of the deposit.</returns>
+    public Task<Guid> DepositAsync(Customer customer, decimal amount) => Services.DepositAsync(customer.WalletId, amount);
 
     public async Task<HttpClient> SignInAsOperatorAsync()
     {

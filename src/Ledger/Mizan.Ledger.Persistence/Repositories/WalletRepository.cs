@@ -1,7 +1,7 @@
 using Mizan.Database;
 using Mizan.Ledger.Application.Messages;
-using Mizan.Ledger.Domain.Transactions;
 using Mizan.Ledger.Domain.Wallets;
+using Mizan.SharedKernel;
 
 namespace Mizan.Ledger.Persistence.Repositories;
 
@@ -23,8 +23,13 @@ internal sealed class WalletRepository(DbSession session, EventPublisher events)
                 Status = wallet.Status.ToString(),
             },
             cancellationToken);
+        if (inserted == 0)
+        {
+            return false;
+        }
 
-        return inserted == 1;
+        events.Publish(wallet);
+        return true;
     }
 
     public Task<Guid?> FindIdAsync(WalletNumber number, CancellationToken cancellationToken) =>
@@ -71,7 +76,7 @@ internal sealed class WalletRepository(DbSession session, EventPublisher events)
     {
         public Wallet ToWallet()
         {
-            var currency = Domain.Transactions.Currency.FromCode(Currency).Value;
+            var currency = SharedKernel.Currency.FromCode(Currency).Value;
             return Wallet.Restore(
                 Id,
                 WalletNumber.Parse(Number).Value,

@@ -3,7 +3,6 @@ package dev.mizan.e2e.steps;
 import static dev.mizan.e2e.glue.Eventually.eventually;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.mizan.e2e.api.MizanApi;
 import dev.mizan.e2e.cast.Person;
 import dev.mizan.e2e.pages.StatementLine;
 import dev.mizan.e2e.text.Money;
@@ -11,13 +10,9 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
 
-@RequiredArgsConstructor
 public final class WalletSteps {
     private static final String NOTIFICATIONS = "/api/v1/notifications";
-
-    private final MizanApi api;
 
     @Given("{person} has a(n) {currency} wallet")
     public void hasWallet(Person person, String currency) {
@@ -27,14 +22,12 @@ public final class WalletSteps {
     @Given("{person} has a wallet with {money}")
     @Given("{person} has added {money}")
     public void hasWalletWith(Person person, Money money) {
-        api.deposit(person.account(), person.wallet(money.currency()), money);
+        hasAdded(person, money, 1);
     }
 
     @Given("{person} has added {money} {int} times")
     public void hasAdded(Person person, Money money, int times) {
-        for (var i = 0; i < times; i++) {
-            hasWalletWith(person, money);
-        }
+        person.addMoney(money, times);
     }
 
     @Given("the notifications of {person} cannot be reached")
@@ -68,6 +61,11 @@ public final class WalletSteps {
         eventually(
                 person.walletsPage().select(expected.currency()),
                 page -> assertThat(page.balance()).isEqualTo(expected));
+    }
+
+    @Then("the open wallet of {person} has {money}")
+    public void openWalletHas(Person person, Money expected) {
+        eventually(person.walletsPage(), page -> assertThat(page.balance()).isEqualTo(expected));
     }
 
     @Then("{person} can still open wallets in {string}")

@@ -1,3 +1,5 @@
+using Mizan.SharedKernel;
+
 namespace Mizan.Ledger.Domain.Transactions;
 
 public interface ILedgerRepository

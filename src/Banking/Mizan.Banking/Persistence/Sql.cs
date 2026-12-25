@@ -15,4 +15,19 @@ internal static class Sql
         public static readonly string Insert = Folder.Read("Payouts.Insert");
         public static readonly string Update = Folder.Read("Payouts.Update");
     }
+
+    internal static class TopUps
+    {
+        public static readonly string ClaimNext = Folder.Read("TopUps.ClaimNext");
+        public static readonly string Get = Folder.Read("TopUps.Get");
+        public static readonly string GetForUpdate = Folder.Read("TopUps.GetForUpdate");
+        public static readonly string Insert = Folder.Read("TopUps.Insert");
+        public static readonly string Update = Folder.Read("TopUps.Update");
+    }
+
+    internal static class Wallets
+    {
+        public static readonly string Find = Folder.Read("Wallets.Find");
+        public static readonly string Learn = Folder.Read("Wallets.Learn");
+    }
 }

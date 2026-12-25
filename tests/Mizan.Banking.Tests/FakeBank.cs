@@ -9,14 +9,15 @@ using Microsoft.Extensions.Logging;
 namespace Mizan.Banking.Tests;
 
 /// <summary>
-/// A bank that does what a test tells it to, and remembers what it was asked. It says "pending" to every order for which
-/// it was told nothing else.
+/// A bank that does what a test tells it to, and remembers what it was asked. If it was told nothing, it says "pending" to
+/// every order, and knows of no payment.
 /// </summary>
 public sealed class FakeBank : IAsyncLifetime
 {
     public const string ApiKey = "key of the tests";
 
     private readonly ConcurrentQueue<Received> _received = new();
+    private readonly ConcurrentQueue<Guid> _askedAbout = new();
     private readonly ConcurrentDictionary<string, Queue<Answer>> _answers = new();
     private WebApplication? _app;
 
@@ -67,13 +68,25 @@ public sealed class FakeBank : IAsyncLifetime
             _received.Enqueue(new Received(
                 order, http.Request.Headers.Authorization.ToString(), http.Request.Headers.TraceParent.ToString()));
 
-            await NextAnswer(iban)(http);
+            await NextAnswer(iban, otherwise: Say("pending", code: HttpStatusCode.Created))(http);
+        });
+        _app.MapGet("/v1/payments/{reference:guid}", async (Guid reference, HttpContext http) =>
+        {
+            _askedAbout.Enqueue(reference);
+            await NextAnswer(reference.ToString(), otherwise: Write(HttpStatusCode.NotFound, "{}"))(http);
         });
         await _app.StartAsync();
     }
 
-    /// <summary>What it says to the orders for an account, one after the other. It stays with the last one.</summary>
-    public void WillAnswer(string iban, params Answer[] answers) => _answers[iban] = new Queue<Answer>(answers);
+    /// <summary>
+    /// What it says to the orders for an account, or to questions about a payment, one after the other. It stays with the
+    /// last one.
+    /// </summary>
+    /// <param name="about">The number of the account, or the reference of the payment.</param>
+    /// <param name="answers">Its answers.</param>
+    public void WillAnswer(string about, params Answer[] answers) => _answers[about] = new Queue<Answer>(answers);
+
+    public int CountQuestionsAbout(Guid payment) => _askedAbout.Count(reference => reference == payment);
 
     public IReadOnlyList<Received> OrdersFor(string iban) => [.. _received.Where(received => received.Iban == iban)];
 
@@ -85,11 +98,11 @@ public sealed class FakeBank : IAsyncLifetime
         }
     }
 
-    private Answer NextAnswer(string iban)
+    private Answer NextAnswer(string about, Answer otherwise)
     {
-        if (!_answers.TryGetValue(iban, out var answers))
+        if (!_answers.TryGetValue(about, out var answers))
         {
-            return Say("pending", code: HttpStatusCode.Created);
+            return otherwise;
         }
 
         lock (answers)

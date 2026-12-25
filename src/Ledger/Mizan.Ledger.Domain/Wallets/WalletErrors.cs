@@ -1,4 +1,3 @@
-using Mizan.Ledger.Domain.Transactions;
 using Mizan.SharedKernel;
 
 namespace Mizan.Ledger.Domain.Wallets;

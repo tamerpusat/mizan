@@ -12,29 +12,12 @@ builder.Services.AddHostedService<Reporter>();
 
 var app = builder.Build();
 
+app.UseStaticFiles();
+
 app.MapGet("/health/live", () => "alive");
+app.MapGet("/health/ready", () => "ready");
 
-app.MapPost("/v1/transfers", (TransferOrder order, HttpContext context, Bank bank, IOptions<BankOptions> options) =>
-{
-    if (context.Request.Headers.Authorization != $"Bearer {options.Value.ApiKey}")
-    {
-        return Results.Unauthorized();
-    }
-
-    var habit = Habits.Of(order.Iban);
-    if (habit == Habit.ChecksName)
-    {
-        return Results.UnprocessableEntity(new Transfer(order.Reference, "rejected", "BE01"));
-    }
-
-    var (transfer, isNew) = bank.Order(order);
-    if (isNew && habit == Habit.LosesAnswer)
-    {
-        context.Abort();
-        return Results.Empty;
-    }
-
-    return isNew ? Results.Json(transfer, statusCode: StatusCodes.Status201Created) : Results.Ok(transfer);
-});
+app.MapBankApi();
+app.MapPaymentPage();
 
 await app.RunAsync();

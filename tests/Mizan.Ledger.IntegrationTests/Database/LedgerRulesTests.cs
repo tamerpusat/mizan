@@ -1,4 +1,3 @@
-using Mizan.Ledger.Domain.Transactions;
 using Mizan.Ledger.IntegrationTests.Infrastructure;
 using Npgsql;
 

@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Diagnostics.Metrics.Testing;
 using Mizan.Ledger.Application.Payments;
-using Mizan.Ledger.Application.Payments.DepositMoney;
+using Mizan.Ledger.Application.Payments.WithdrawMoney;
 using Mizan.Ledger.Domain.Wallets;
+using Mizan.Ledger.UnitTests.Domain;
 using Mizan.UseCases.Diagnostics;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -24,14 +25,14 @@ public sealed class TelemetryTests : IDisposable
         _app.Wallets.When(wallets => wallets.UpdateAsync(wallet, Arg.Any<CancellationToken>()))
             .Do(_ => _app.Clock.Advance(TimeSpan.FromMilliseconds(250)));
 
-        await DepositAsync(wallet, 100);
+        await WithdrawAsync(wallet, 100);
 
         var measured = _durations.GetMeasurementSnapshot().ShouldHaveSingleItem();
         measured.Value.ShouldBe(0.25);
         measured.Tags.ShouldBe(
             new Dictionary<string, object?>
             {
-                ["mizan.use_case"] = "DepositMoneyCommand",
+                ["mizan.use_case"] = "WithdrawMoneyCommand",
                 ["mizan.outcome"] = "succeeded",
             },
             ignoreOrder: true);
@@ -42,8 +43,8 @@ public sealed class TelemetryTests : IDisposable
     {
         var wallet = _app.GivenMyWallet(status: WalletStatus.Frozen);
 
-        await DepositAsync(wallet, 100);
-        await DepositAsync(wallet, -5);
+        await WithdrawAsync(wallet, 100);
+        await WithdrawAsync(wallet, -5);
 
         Outcomes().ShouldBe([("refused", WalletErrors.Frozen.Code), ("refused", "Validation.Failed")]);
     }
@@ -54,7 +55,7 @@ public sealed class TelemetryTests : IDisposable
         var wallet = _app.GivenMyWallet();
         _app.Wallets.UpdateAsync(wallet, Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
 
-        await Should.ThrowAsync<TimeoutException>(() => DepositAsync(wallet, 100));
+        await Should.ThrowAsync<TimeoutException>(() => WithdrawAsync(wallet, 100));
 
         Outcomes().ShouldBe([("failed", "System.TimeoutException")]);
     }
@@ -71,7 +72,7 @@ public sealed class TelemetryTests : IDisposable
             connection.Token.ThrowIfCancellationRequested();
         });
 
-        await Should.ThrowAsync<OperationCanceledException>(() => DepositAsync(wallet, 100, connection.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => WithdrawAsync(wallet, 100, connection.Token));
 
         Outcomes().ShouldBe([("cancelled", "System.OperationCanceledException")]);
     }
@@ -82,10 +83,10 @@ public sealed class TelemetryTests : IDisposable
         _app.Dispose();
     }
 
-    private Task<Result<TransactionReceipt>> DepositAsync(
+    private Task<Result<TransactionReceipt>> WithdrawAsync(
         Wallet wallet, decimal amount, CancellationToken? cancellation = null) =>
         _app.Sender.Send(
-            new DepositMoneyCommand(wallet.Id, amount, "key"), cancellation ?? TestContext.Current.CancellationToken);
+            new WithdrawMoneyCommand(wallet.Id, amount, TestData.BankAccount.Value, "key"), cancellation ?? TestContext.Current.CancellationToken);
 
     private IEnumerable<(object? Outcome, object? Error)> Outcomes() => _durations.GetMeasurementSnapshot()
         .Select(measured => (measured.Tags["mizan.outcome"], measured.Tags["error.type"]));

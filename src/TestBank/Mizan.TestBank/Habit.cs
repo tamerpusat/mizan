@@ -1,8 +1,9 @@
 namespace Mizan.TestBank;
 
 /// <summary>
-/// What a bank can do to those who depend on it. The last four digits of the account decide, so that every test can have
-/// what it needs without getting in the way of another one.
+/// What a bank can do to those who depend on it. When it has to pay, the last four digits of the account decide. When a
+/// customer pays, they choose it on the payment page. So every test can have what it needs without getting in the way of
+/// another one.
 /// </summary>
 public enum Habit
 {

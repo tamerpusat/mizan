@@ -12,11 +12,11 @@ internal sealed record MoneyDeposited(decimal Amount, string Currency, Reader To
 internal sealed record MoneyTransferred(decimal Amount, string Currency, Counterparty From, Reader To);
 
 /// <param name="Amount">How much money went back.</param>
-/// <param name="Currency">The currency of all wallets that are involved.</param>
+/// <param name="Currency">The currency of both wallets.</param>
 /// <param name="From">Who had to give it back.</param>
-/// <param name="To">Who has got it back. Null if it was a deposit.</param>
+/// <param name="To">Who has got it back.</param>
 [MessageName("ledger.events.transaction-reversed.v1")]
-internal sealed record TransactionReversed(decimal Amount, string Currency, Reader From, Reader? To);
+internal sealed record TransactionReversed(decimal Amount, string Currency, Reader From, Reader To);
 
 [MessageName("ledger.events.withdrawal-completed.v1")]
 internal sealed record WithdrawalCompleted(decimal Amount, string Currency, Reader From);

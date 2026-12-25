@@ -10,6 +10,13 @@ namespace Mizan.Ledger.Application.Messages;
 [MessageName("ledger.commands.freeze-wallet.v1")]
 public sealed record FreezeWalletMessage(Guid WalletId, Guid CaseId);
 
+/// <param name="TopUpId">What the customer has paid for. The deposit gets the same id, so it is booked once.</param>
+/// <param name="WalletId">Where the money belongs.</param>
+/// <param name="Amount">How much has arrived at the bank.</param>
+/// <param name="Currency">The currency of the wallet.</param>
+[MessageName("ledger.commands.deposit-money.v1")]
+public sealed record DepositMoneyMessage(Guid TopUpId, Guid WalletId, decimal Amount, string Currency);
+
 /// <param name="TransactionId">Which withdrawal the bank has paid out.</param>
 [MessageName("ledger.commands.complete-withdrawal.v1")]
 public sealed record CompleteWithdrawalMessage(Guid TransactionId);

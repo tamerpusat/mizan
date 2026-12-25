@@ -1,3 +1,5 @@
+using Mizan.SharedKernel;
+
 namespace Mizan.Ledger.Domain.Transactions;
 
 /// <summary>One leg of a transaction: how much a single account gained or lost.</summary>

@@ -1,6 +1,7 @@
 package dev.mizan.load;
 
 import static io.gatling.javaapi.core.CoreDsl.StringBody;
+import static io.gatling.javaapi.core.CoreDsl.jsonPath;
 import static io.gatling.javaapi.http.HttpDsl.http;
 import static io.gatling.javaapi.http.HttpDsl.status;
 
@@ -54,10 +55,28 @@ final class MizanApi {
                 {"currency": "TRY"}""");
     }
 
-    static HttpRequestActionBuilder addMoney(int amount) {
-        return post("Add money", "/api/v1/wallets/#{walletId}/deposits", """
-                {"amount": %d}""".formatted(amount))
-                .header("Idempotency-Key", "first");
+    /** The service for the banks hears about a new wallet a moment later than its owner, and until then answers with 404. */
+    static HttpRequestActionBuilder startToAddMoney(int amount) {
+        return http("Add money")
+                .post("/api/v1/top-ups")
+                .header("Authorization", "Bearer #{token}")
+                .body(StringBody("""
+                        {"walletId": "#{walletId}", "amount": %d}""".formatted(amount)))
+                .check(
+                        status().in(201, 404),
+                        jsonPath("$.paymentPage").optional().saveAs("paymentPage"));
+    }
+
+    /** Clicks on "pay", as far as the bank can tell. */
+    static HttpRequestActionBuilder payAtBank() {
+        return http("Pay at the bank")
+                .post("#{paymentPage}")
+                // It is an address already, with a signature that would not fit any more if something was changed.
+                .disableUrlEncoding()
+                .asFormUrlEncoded()
+                .formParam("decision", "pay")
+                .disableFollowRedirect()
+                .check(status().is(302));
     }
 
     static HttpRequestActionBuilder pay(String name) {

@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Banking/Mizan.Banking/Mizan.Banking.csproj" />
+    <!-- Both programs have a class "Program", so this one is only known by its other name. -->
+    <ProjectReference Include="../../src/TestBank/Mizan.TestBank/Mizan.TestBank.csproj" Aliases="testBank" />
     <ProjectReference Include="../Mizan.Testing/Mizan.Testing.csproj" />
   </ItemGroup>
 </Project>

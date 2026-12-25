@@ -3,8 +3,8 @@
 [![CI](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml/badge.svg)](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml) [English](README.md)
 
 Mizan, defterini bir banka gibi tutan dijital bir cüzdan. Kullanıcılar farklı para birimlerinde cüzdan açıyor,
-para yüklüyor, birbirine para gönderiyor ve parasını banka hesabına çekiyor. Her ödeme deftere iki kez yazılıyor: bir kez
-gönderen, bir kez alıcı için. Yazılanı sonradan kimse değiştiremiyor.
+bankasından para yüklüyor, birbirine para gönderiyor ve parasını banka hesabına çekiyor. Her ödeme deftere iki kez
+yazılıyor: bir kez gönderen, bir kez alıcı için. Yazılanı sonradan kimse değiştiremiyor.
 
 Adını muhasebedeki mizandan alıyor: hiçbir paranın kaybolmadığını gösteren hesaptan.
 
@@ -25,7 +25,9 @@ docker compose up --build
 var, yani birinden diğerine para gönderebilirsiniz. Arayüz Türkçe açılıyor, üstteki düğmeyle İngilizceye
 geçiyor.
 
-- Para çekerken *Örnek hesabı kullan* bağlantısı, deneme bankasındaki bir hesabı yazıyor. Numara `01` yerine `02` ile
+- Para, bir deneme bankasından geliyor; kimsenin hesabından para çekilmiyor. Ödeme sayfasında neyin ters gideceğini
+  seçebilirsiniz: banka ödemeyi reddedebiliyor, bildirmeyi unutabiliyor ya da iki kez bildirebiliyor.
+- Para çekerken *Örnek hesabı kullan* bağlantısı, aynı bankadaki bir hesabı yazıyor. Numara `01` yerine `02` ile
   biterse hesap kapalı oluyor: `TR18 0099 9000 0000 0000 0000 02`. [Diğer numaralarda](src/TestBank/Mizan.TestBank/Habit.cs)
   bankanın yanıtı kayboluyor ya da banka aynı şeyi iki kez söylüyor.
 - Yönetim ekranı için `operator@mizan.local` adresi ve `operator-password` parolasıyla giriş yapın.
@@ -44,7 +46,8 @@ geçiyor.
 | Bir servis, veritabanı ya da mesaj kuyruğu devre dışı kalır | Ödemeler devam ediyor, diğerlerinin kaçırdığı her şey onları bekliyor | [`DeliveryTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/DeliveryTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
 | Bir servis bir mesajı değiştirir, diğeri artık okuyamaz | Her servis neye ihtiyacı olduğunu yazıyor, diğerleri de gerçekten gönderdikleriyle karşılaştırıyor | [`ContractTests`](tests/Mizan.Ledger.IntegrationTests/Api/ContractTests.cs), [`contracts`](contracts) |
 | Banka parayı öder ama yanıtı kaybolur | Kimse bunu "ödenmedi" saymıyor. Paraya ne olduğu kesinleşene kadar bankaya aynı referansla yeniden soruluyor | [`PayoutTests`](tests/Mizan.Banking.Tests/Payouts/PayoutTests.cs), [`withdrawals.feature`](e2e/src/test/resources/features/withdrawals.feature) |
-| Biri kendini banka gibi gösterir | Banka gönderdiği her bildirimi saatiyle birlikte imzalıyor | [`WebhookSignatureTests`](tests/Mizan.Banking.Tests/Infrastructure/WebhookSignatureTests.cs), [`ReportTests`](tests/Mizan.Banking.Tests/Payouts/ReportTests.cs) |
+| Biri ödemediği hâlde ödediğini söyler | Tarayıcının dediği sayılmıyor. Bunu yalnız banka söyleyebiliyor ve gönderdiği her bildirimi saatiyle birlikte imzalıyor | [`WebhookSignatureTests`](tests/Mizan.Banking.Tests/Infrastructure/WebhookSignatureTests.cs), [`ReportTests`](tests/Mizan.Banking.Tests/Payouts/ReportTests.cs) |
+| Biri öder ama kimsenin haberi olmaz | Bildirilmeyen her ödeme bankaya soruluyor. Banka kaç kez söylerse söylesin para bir kez yazılıyor | [`TopUpTests`](tests/Mizan.Banking.Tests/TopUps/TopUpTests.cs), [`adding_money.feature`](e2e/src/test/resources/features/adding_money.feature) |
 | Biri, çalıntı paranın izini kaybettirmek için bir cüzdan kullanır | Bir servis her ödemede şüpheli kalıplar arıyor. Acil durumda cüzdan hemen donduruluyor, kararı bir operatör veriyor | [`FindingCasesTests`](tests/Mizan.Risk.Tests/Cases/FindingCasesTests.cs), [`risk.feature`](e2e/src/test/resources/features/risk.feature) |
 | Herkes aynı anda ödeme yapar ve kimse yanıt alamaz | Uygulama yalnızca kısa sürede bitirebileceği kadar işi alıyor, diğerlerine hemen "bir saniye sonra yeniden dene" diyor | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [yük testi](load/README.md) |
 
@@ -68,7 +71,7 @@ flowchart LR
     Ledger -. "neler oldu" .-> RabbitMQ
     RabbitMQ -.-> Notifications & Risk & Banking
     Risk -. "bu cüzdanı dondur" .-> RabbitMQ
-    Banking -. "bu para ödendi" .-> RabbitMQ
+    Banking -. "bu para geldi" .-> RabbitMQ
     RabbitMQ -.-> Ledger
     Banking <--> Bank[Banka]
 ```
@@ -79,7 +82,7 @@ flowchart LR
 | [`Ledger`](src/Ledger) | Defteri tutan servis: müşteriler, cüzdanlar, ödemeler |
 | [`Notifications`](src/Notifications) | Müşterilere paralarına ne olduğunu haber veren servis |
 | [`Risk`](src/Risk) | Şüpheli cüzdanları arayan servis |
-| [`Banking`](src/Banking) | Çekilen parayı bankaya ödeten ve sonucunu öğrenen servis |
+| [`Banking`](src/Banking) | Bankayla konuşan servis: müşterilerin ödediği ve geri istediği para için |
 | [`TestBank`](src/TestBank) | Geliştirme ve testler için bir banka. Yanıtını kaybedebiliyor, aynı şeyi iki kez söyleyebiliyor, ödemeyi reddedebiliyor. Ürünün parçası değil |
 | [`BuildingBlocks`](src/BuildingBlocks) | Her servisin ihtiyaç duyduğu ve iki kez yazılmaması gereken her şey: kullanım senaryolarını saran pipeline, transaction yönetimi, migration'lar, mesajlaşma, token'lar, ölçümler |
 
@@ -113,7 +116,7 @@ Bu yüzden bir handler'da yalnızca kendi işi var. Koda
 bir fikir.
 
 Neden böyle yapıldığı, başka hangi yolların olduğu ve seçilen yolun bedeli
-[on yedi kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
+[on sekiz kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
 
 ## Şu anda ne yapıyor?
 
@@ -153,11 +156,11 @@ kayıtta yazılı. Yük, bazı istekler geri çevrilene kadar artarken pano böy
 
 | Testler | Sayısı | Gerekenler |
 |---|---|---|
-| Birim testleri | 157 | hiçbir şey |
+| Birim testleri | 174 | hiçbir şey |
 | Servisleri ve katmanları birbirinden ayrı tutan mimari testleri | 39 | hiçbir şey |
-| Gateway testleri | 11 | hiçbir şey |
-| Gerçek PostgreSQL ve RabbitMQ ile entegrasyon testleri | 191 | Docker |
-| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 63 | Docker ve Java 21 |
+| Gateway testleri | 18 | hiçbir şey |
+| Gerçek PostgreSQL ve RabbitMQ ile entegrasyon testleri | 210 | Docker |
+| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 71 | Docker ve Java 21 |
 
 İlk dördünü .NET 10 SDK ile şu komut çalıştırıyor:
 
@@ -184,7 +187,6 @@ projelerini F5 ile ya da `dotnet run` komutuyla başlatın. Uygulama yine <http:
 
 ## Eksikler
 
-- Para bir tıkla yükleniyor. Gerçekte paranın geldiğini bir ödeme kuruluşu bildirirdi.
 - Idempotency anahtarları hiç silinmiyor. Eskilerini gece çalışan bir iş temizlemeli.
 - Erişim token'ı bir saat boyunca tarayıcı sekmesinde duruyor. `HttpOnly` bir çerez, sayfaya sızan betiklerin
   erişemeyeceği bir yer olurdu. O güne kadar sıkı bir Content Security Policy böyle betiklerin çalışmasını

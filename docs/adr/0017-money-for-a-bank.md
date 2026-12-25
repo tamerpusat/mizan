@@ -40,11 +40,12 @@ stateDiagram-v2
 - **Nothing happens twice in the ledger.** A withdrawal is either paid out or returned, and only once. A constraint in the
   database guards that, whatever the services do.
 - **The ledger only obeys the one who knows.** At the broker, the service for the banks can only report on withdrawals, and
-  the one for risks can only freeze wallets. An operator cannot reverse a withdrawal either.
+  the one for risks can only freeze wallets. An operator can reverse nothing that has to do with a bank.
 
 **A test bank stands in for the real one.** It is a program of its own that shares no code with the others. The last four
 digits of an account decide what it does: pay, refuse, lose its answer, forget to report, or report everything twice. So
-every scenario gets the bank that it needs, and all of them can run at the same time.
+every scenario gets the bank that it needs, and all of them can run at the same time. The other direction, from the bank
+into a wallet, is in [record 18](0018-paying-at-the-bank.md).
 
 ## Alternatives
 

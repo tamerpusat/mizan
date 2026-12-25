@@ -3,8 +3,8 @@
 [![CI](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml/badge.svg)](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml) [Türkçe](README.tr.md)
 
 Mizan is a digital wallet that keeps its books the way a bank does. People open wallets in different
-currencies, add money, pay each other and have it paid out to their account at a bank. Every payment is booked twice, once
-for the sender and once for the recipient, in a ledger that nobody can change afterwards.
+currencies, add money at their bank, pay each other and have it paid out again. Every payment is booked twice, once for the
+sender and once for the recipient, in a ledger that nobody can change afterwards.
 
 The name is Turkish for *trial balance*: the calculation with which accountants prove that no money is
 missing.
@@ -25,7 +25,9 @@ docker compose up --build
 Open <http://localhost:8080> in two tabs and create an account in each. Every tab has its own customer, so you
 can send money from one to the other. The interface starts in Turkish. The switch to English is at the top.
 
-- When you withdraw money, *Use an example* fills in an account at the test bank. If its number ends in `02` instead of `01`,
+- Money comes from a test bank, and nobody is charged. On its payment page you can choose what goes wrong: it can decline the
+  payment, forget to report it or report it twice.
+- When you withdraw money, *Use an example* fills in an account at the same bank. If its number ends in `02` instead of `01`,
   the account is closed: `TR18 0099 9000 0000 0000 0000 02`. [The other numbers](src/TestBank/Mizan.TestBank/Habit.cs) make
   the bank lose its answer or repeat itself.
 - For the back office, sign in as `operator@mizan.local` with the password `operator-password`.
@@ -44,7 +46,8 @@ can send money from one to the other. The interface starts in Turkish. The switc
 | A service, its database or the message broker is away | Payments go on, and whatever the others have missed waits for them | [`DeliveryTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/DeliveryTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
 | One service changes a message, and another one can no longer read it | Every service writes down what it needs, and the others compare that with what they really send | [`ContractTests`](tests/Mizan.Ledger.IntegrationTests/Api/ContractTests.cs), [`contracts`](contracts) |
 | A bank pays money out, and its answer gets lost | Nobody takes that for a no. The bank is asked again under the same reference, until it is certain what has become of the money | [`PayoutTests`](tests/Mizan.Banking.Tests/Payouts/PayoutTests.cs), [`withdrawals.feature`](e2e/src/test/resources/features/withdrawals.feature) |
-| Somebody pretends to be the bank | The bank signs everything that it reports, together with the time | [`WebhookSignatureTests`](tests/Mizan.Banking.Tests/Infrastructure/WebhookSignatureTests.cs), [`ReportTests`](tests/Mizan.Banking.Tests/Payouts/ReportTests.cs) |
+| Somebody says that they have paid, and has not | What the browser says does not count. Only the bank can say so, and it signs everything that it reports, together with the time | [`WebhookSignatureTests`](tests/Mizan.Banking.Tests/Infrastructure/WebhookSignatureTests.cs), [`ReportTests`](tests/Mizan.Banking.Tests/Payouts/ReportTests.cs) |
+| Somebody has paid, and nobody hears of it | The bank is asked about every payment that it has not reported. And however often it says so, the money is booked once | [`TopUpTests`](tests/Mizan.Banking.Tests/TopUps/TopUpTests.cs), [`adding_money.feature`](e2e/src/test/resources/features/adding_money.feature) |
 | Somebody uses a wallet to hide where stolen money goes | A service looks at every payment for suspicious patterns. If it is urgent, the wallet is frozen at once, and an operator decides | [`FindingCasesTests`](tests/Mizan.Risk.Tests/Cases/FindingCasesTests.cs), [`risk.feature`](e2e/src/test/resources/features/risk.feature) |
 | Everybody pays at the same moment, and nobody gets an answer | An instance takes on only what it can finish soon, and asks the others at once to come back in a second | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [the load test](load/README.md) |
 
@@ -68,7 +71,7 @@ flowchart LR
     Ledger -. "what has happened" .-> RabbitMQ
     RabbitMQ -.-> Notifications & Risk & Banking
     Risk -. "freeze this wallet" .-> RabbitMQ
-    Banking -. "this has been paid out" .-> RabbitMQ
+    Banking -. "this money has arrived" .-> RabbitMQ
     RabbitMQ -.-> Ledger
     Banking <--> Bank[A bank]
 ```
@@ -79,7 +82,7 @@ flowchart LR
 | [`Ledger`](src/Ledger) | The service that keeps the books: customers, wallets and payments |
 | [`Notifications`](src/Notifications) | The service that tells customers what has happened to their money |
 | [`Risk`](src/Risk) | The service that looks for suspicious wallets |
-| [`Banking`](src/Banking) | The service that has money paid out by a bank, and finds out what has become of it |
+| [`Banking`](src/Banking) | The service that talks to the bank: about money that customers have paid, and about money that they want back |
 | [`TestBank`](src/TestBank) | A bank for development and tests, which can also lose answers, repeat itself and refuse. It is no part of the product |
 | [`BuildingBlocks`](src/BuildingBlocks) | What every service needs and nobody should write twice: the pipeline around the use cases, transactions, migrations, messages, tokens, measurements |
 
@@ -112,7 +115,7 @@ So a handler contains its use case and nothing else. A good place to start readi
 [`TransferMoneyHandler`](src/Ledger/Mizan.Ledger.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
 
 Why it is built like this, what the alternatives were and what it costs is written down in
-[seventeen short records](docs/adr/README.md).
+[eighteen short records](docs/adr/README.md).
 
 ## What it is doing right now
 
@@ -153,11 +156,11 @@ away:
 
 | Tests | How many | They need |
 |---|---|---|
-| Unit tests | 157 | nothing |
+| Unit tests | 174 | nothing |
 | Architecture tests, which keep services and layers apart | 39 | nothing |
-| Tests of the gateway | 11 | nothing |
-| Integration tests with a real PostgreSQL and a real RabbitMQ | 191 | Docker |
-| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 63 | Docker and Java 21 |
+| Tests of the gateway | 18 | nothing |
+| Integration tests with a real PostgreSQL and a real RabbitMQ | 210 | Docker |
+| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 71 | Docker and Java 21 |
 
 With the .NET 10 SDK, this runs the first four:
 
@@ -184,7 +187,6 @@ Then start `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk`, `Mizan.Banki
 
 ## What is missing
 
-- Money is added with a click. In real life, a payment provider would report that it has arrived.
 - Idempotency keys are never deleted. A nightly job should remove the old ones.
 - The access token is kept in the browser tab for an hour. An `HttpOnly` cookie would be out of reach for
   injected scripts. Until then, a strict content security policy keeps such scripts from running.

@@ -61,20 +61,6 @@ public sealed class LedgerContractTests(NotificationsApi api) : IClassFixture<No
     }
 
     [Fact]
-    public async Task A_deposit_that_is_reversed_is_told_to_the_owner_of_the_wallet()
-    {
-        await ReceiveAsync<TransactionReversed>("a deposit that is reversed", new
-        {
-            amount = Amount(30),
-            currency = Currency("TRY"),
-            from = new { ownerId = Id(Ayse) },
-            to = PactNet.Matchers.Match.Null(),
-        });
-
-        await ShouldBeToldAsync(Ayse, NotificationKind.MoneyTakenBack, 30);
-    }
-
-    [Fact]
     public async Task A_withdrawal_that_was_paid_out_is_told_to_whoever_asked_for_it()
     {
         await ReceiveAsync<WithdrawalCompleted>("a withdrawal that was paid out", new

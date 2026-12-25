@@ -1,7 +1,6 @@
 using System.Globalization;
-using Mizan.SharedKernel;
 
-namespace Mizan.Ledger.Domain.Transactions;
+namespace Mizan.SharedKernel;
 
 /// <summary>
 /// An exact amount in one currency. Negative values are legal: a ledger entry that takes money out

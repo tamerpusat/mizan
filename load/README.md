@@ -32,7 +32,7 @@ the end, there is a report in `target/gatling`.
 ## What it does
 
 1. It waits until the application is ready.
-2. The customers open their accounts, only a few at a time, and put money into their wallets.
+2. The customers open their accounts, only a few at a time, and pay money into their wallets at the test bank.
 3. They pay each other. Just as many look at their wallets and their statements in the meantime. One payment in
    twenty is sent twice, with the same idempotency key. Whoever is turned away comes back after a second.
 4. One last payment is made. Its recipient has to hear about it soon, or else the news has fallen behind.

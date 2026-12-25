@@ -1,7 +1,8 @@
-using Mizan.Ledger.Application.Payments.DepositMoney;
+using Mizan.Ledger.Application.Payments.WithdrawMoney;
 using Mizan.Ledger.Application.Wallets.GetMyWallets;
 using Mizan.Ledger.Domain.Transactions;
 using Mizan.Ledger.Domain.Wallets;
+using Mizan.Ledger.UnitTests.Domain;
 using Mizan.UseCases;
 using Mizan.UseCases.Behaviors;
 using NSubstitute;
@@ -18,7 +19,7 @@ public sealed class PipelineTests : IDisposable
     [Fact]
     public async Task Malformed_input_is_refused_before_a_transaction_is_opened()
     {
-        var result = await _app.Sender.Send(new DepositMoneyCommand(Guid.NewGuid(), -5, ""), Cancellation);
+        var result = await _app.Sender.Send(Withdraw(Guid.NewGuid(), -5, ""), Cancellation);
 
         var error = result.Error.ShouldBeOfType<ValidationError>();
         error.Fields.Select(field => field.Field).ShouldBe(["amount", "idempotencyKey"], ignoreOrder: true);
@@ -30,7 +31,7 @@ public sealed class PipelineTests : IDisposable
     {
         var wallet = _app.GivenMyWallet();
 
-        var result = await _app.Sender.Send(new DepositMoneyCommand(wallet.Id, 100, "key"), Cancellation);
+        var result = await _app.Sender.Send(Withdraw(wallet.Id, 100, "key"), Cancellation);
 
         result.IsSuccess.ShouldBeTrue();
         Received.InOrder(() =>
@@ -51,7 +52,7 @@ public sealed class PipelineTests : IDisposable
     {
         var wallet = _app.GivenMyWallet(status: WalletStatus.Frozen);
 
-        var result = await _app.Sender.Send(new DepositMoneyCommand(wallet.Id, 100, "key"), Cancellation);
+        var result = await _app.Sender.Send(Withdraw(wallet.Id, 100, "key"), Cancellation);
 
         result.Error.ShouldBe(WalletErrors.Frozen);
         await _app.Transaction.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
@@ -67,7 +68,7 @@ public sealed class PipelineTests : IDisposable
         _app.Wallets.UpdateAsync(wallet, Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
 
         await Should.ThrowAsync<TimeoutException>(
-            () => _app.Sender.Send(new DepositMoneyCommand(wallet.Id, 100, "key"), Cancellation));
+            () => _app.Sender.Send(Withdraw(wallet.Id, 100, "key"), Cancellation));
 
         await _app.Transaction.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
         await _app.Transaction.Received(1).DisposeAsync();
@@ -85,7 +86,7 @@ public sealed class PipelineTests : IDisposable
     public async Task Repeated_request_gets_the_first_response_and_does_nothing()
     {
         var wallet = _app.GivenMyWallet();
-        var command = new DepositMoneyCommand(wallet.Id, 100.50m, "key");
+        var command = Withdraw(wallet.Id, 100.50m, "key");
         var stored = CaptureStoredResponse();
         var first = await _app.Sender.Send(command, Cancellation);
 
@@ -102,15 +103,18 @@ public sealed class PipelineTests : IDisposable
     {
         var wallet = _app.GivenMyWallet();
         var stored = CaptureStoredResponse();
-        await _app.Sender.Send(new DepositMoneyCommand(wallet.Id, 100, "key"), Cancellation);
+        await _app.Sender.Send(Withdraw(wallet.Id, 100, "key"), Cancellation);
 
         GivenKeyIsTaken(stored());
-        var result = await _app.Sender.Send(new DepositMoneyCommand(wallet.Id, 999, "key"), Cancellation);
+        var result = await _app.Sender.Send(Withdraw(wallet.Id, 999, "key"), Cancellation);
 
         result.Error.ShouldBe(IdempotencyErrors.KeyReused);
     }
 
     public void Dispose() => _app.Dispose();
+
+    private static WithdrawMoneyCommand Withdraw(Guid walletId, decimal amount, string idempotencyKey) =>
+        new(walletId, amount, TestData.BankAccount.Value, idempotencyKey);
 
     /// <summary>Remembers what the pipeline stores, the way the database would.</summary>
     private Func<StoredResponse> CaptureStoredResponse()

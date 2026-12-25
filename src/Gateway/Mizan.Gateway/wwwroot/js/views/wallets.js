@@ -6,9 +6,13 @@ import { t } from '../i18n.js';
 import { page } from '../layout.js';
 import { autoRefresh } from '../refresh.js';
 import { notificationPanel } from './notifications.js';
+import { topUpNotice } from './top-up.js';
 import { walletPanel } from './wallet-panel.js';
 
 const CURRENCIES = ['TRY', 'USD', 'EUR', 'GBP'];
+
+/** How long it takes at most until the ledger has booked what the bank has reported. */
+const A_MOMENT = 1000;
 
 // Kept outside the view, so that the same wallet is open after the language has been switched.
 let selectedId = null;
@@ -20,6 +24,7 @@ export function walletsView() {
   const place = h('div', {});
   const notifications = notificationPanel();
   const live = autoRefresh(load, show);
+  const topUp = topUpNotice({ onFound: select, onPaid: () => setTimeout(live.refresh, A_MOMENT) });
 
   async function load() {
     const wallets = await api.wallets();
@@ -47,10 +52,11 @@ export function walletsView() {
   function stop() {
     live.stop();
     notifications.stop();
+    topUp.stop();
   }
 
   live.refresh();
-  return { title: t('wallets.title'), element: page(live.notice, picker.element, place), stop };
+  return { title: t('wallets.title'), element: page(live.notice, topUp.element, picker.element, place), stop };
 }
 
 /** The wallets as index tabs, and the form that opens another one. */

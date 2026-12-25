@@ -14,7 +14,7 @@ public sealed record MoneyTransferredMessage(
     Guid TransactionId, decimal Amount, string Currency, WalletInMessage From, WalletInMessage To);
 
 /// <param name="From">Who had to give the money back.</param>
-/// <param name="To">Who has got it back. Null if it was a deposit: then it has left the system again.</param>
+/// <param name="To">Who has got it back.</param>
 [MessageName("ledger.events.transaction-reversed.v1")]
 public sealed record TransactionReversedMessage(
     Guid TransactionId,
@@ -22,7 +22,7 @@ public sealed record TransactionReversedMessage(
     decimal Amount,
     string Currency,
     WalletInMessage From,
-    WalletInMessage? To);
+    WalletInMessage To);
 
 /// <param name="TransactionId">Identifies the withdrawal, also in what follows.</param>
 /// <param name="From">The wallet that the money has left. The account at the bank has to belong to the same person.</param>
@@ -40,6 +40,9 @@ public sealed record WithdrawalCompletedMessage(
 [MessageName("ledger.events.withdrawal-returned.v1")]
 public sealed record WithdrawalReturnedMessage(
     Guid TransactionId, decimal Amount, string Currency, WalletInMessage From, string Reason);
+
+[MessageName("ledger.events.wallet-opened.v1")]
+public sealed record WalletOpenedMessage(WalletInMessage Wallet, string Currency);
 
 [MessageName("ledger.events.wallet-frozen.v1")]
 public sealed record WalletFrozenMessage(WalletInMessage Wallet, string Currency);

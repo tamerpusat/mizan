@@ -1,5 +1,5 @@
 using FluentValidation;
-using Mizan.Ledger.Domain.Transactions;
+using Mizan.SharedKernel;
 using Mizan.UseCases.Validation;
 
 namespace Mizan.Ledger.Application.Wallets.OpenWallet;

@@ -1,4 +1,6 @@
+using Mizan.Banking.Application;
 using Mizan.Banking.Application.Payouts;
+using Mizan.Banking.Application.TopUps;
 using Mizan.Workers;
 
 namespace Mizan.Banking.Infrastructure;
@@ -7,10 +9,9 @@ namespace Mizan.Banking.Infrastructure;
 /// Looks every second whether the bank has to be asked something. There are several of these, in every instance: one that
 /// waits for an answer should not keep the others from asking.
 /// </summary>
-internal sealed class PayoutWorker(IServiceScopeFactory scopes, ILogger<PayoutWorker> logger) : PersistentWorker(logger)
+internal abstract class DeskWorker<TDesk>(IServiceScopeFactory scopes, ILogger logger) : PersistentWorker(logger)
+    where TDesk : IBankDesk
 {
-    public const int AtOnce = 4;
-
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
 
     protected override async Task WorkAsync(CancellationToken stoppingToken)
@@ -28,6 +29,12 @@ internal sealed class PayoutWorker(IServiceScopeFactory scopes, ILogger<PayoutWo
     private async Task<bool> ServeNextAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<PayoutDesk>().ServeNextAsync(cancellationToken);
+        return await scope.ServiceProvider.GetRequiredService<TDesk>().ServeNextAsync(cancellationToken);
     }
 }
+
+internal sealed class PayoutWorker(IServiceScopeFactory scopes, ILogger<PayoutWorker> logger)
+    : DeskWorker<PayoutDesk>(scopes, logger);
+
+internal sealed class TopUpWorker(IServiceScopeFactory scopes, ILogger<TopUpWorker> logger)
+    : DeskWorker<TopUpDesk>(scopes, logger);

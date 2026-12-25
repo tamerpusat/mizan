@@ -9,9 +9,6 @@ public sealed record Customer(HttpClient Client, Guid WalletId, string WalletNum
 {
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 
-    public Task<HttpResponseMessage> DepositAsync(decimal amount, string? idempotencyKey = null) =>
-        PostAsync($"/api/v1/wallets/{WalletId}/deposits", new { Amount = amount }, idempotencyKey);
-
     public Task<HttpResponseMessage> WithdrawAsync(
         decimal amount, string iban = "TR33 0006 1005 1978 6457 8413 26", string? idempotencyKey = null) =>
         PostAsync($"/api/v1/wallets/{WalletId}/withdrawals", new { Amount = amount, Iban = iban }, idempotencyKey);

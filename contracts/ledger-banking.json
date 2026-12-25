@@ -67,6 +67,63 @@
       },
       "pending": false,
       "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "amount": 250.75,
+          "currency": "TRY",
+          "topUpId": "70b0b000-0000-4000-8000-000000000008",
+          "walletId": "a5e00000-0000-4000-8000-000000000001"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "money that has arrived",
+      "matchingRules": {
+        "body": {
+          "$.amount": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.topUpId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.walletId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.commands.deposit-money.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
     }
   ],
   "metadata": {

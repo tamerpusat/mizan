@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Configuration;
-using Mizan.Ledger.Domain.Transactions;
 
 namespace Mizan.ArchitectureTests;
 

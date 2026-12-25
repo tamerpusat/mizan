@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Mizan.Banking.Application.Messages;
 using Mizan.UseCases.Diagnostics;
 using static Mizan.Testing.Contract;
 
@@ -169,25 +168,6 @@ public sealed class PayoutTests(BankingApi api, FakeBank bank) : IClassFixture<B
         await api.HearAboutWithdrawalAsync(iban, traceParent: $"00-{Trace}-b7ad6b7169203331-01");
 
         (await WaitForOrderAsync(iban)).TraceParent.ShouldStartWith($"00-{Trace}-");
-    }
-
-    [Fact]
-    public async Task The_ledger_gets_everything_that_it_needs_to_book_it()
-    {
-        var (good, bad) = (BankingApi.NewIban(), BankingApi.NewIban());
-        bank.WillAnswer(good, FakeBank.Say("executed"));
-        bank.WillAnswer(bad, FakeBank.Say("rejected", "AC04"));
-
-        var paidOut = await api.HearAboutWithdrawalAsync(good);
-        var returned = await api.HearAboutWithdrawalAsync(bad);
-
-        ShouldBeKeptBy("banking", new Dictionary<string, ReceivedMessage>
-        {
-            ["a withdrawal that was paid out"] = await api.Ledger.HearAsWrittenAsync<CompleteWithdrawal>(
-                command => command.TransactionId == paidOut),
-            ["a withdrawal that could not be paid out"] = await api.Ledger.HearAsWrittenAsync<ReturnWithdrawal>(
-                command => command.TransactionId == returned),
-        });
     }
 
     private async Task<FakeBank.Received> WaitForOrderAsync(string iban) =>

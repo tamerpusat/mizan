@@ -70,7 +70,7 @@ public sealed class TransferTests(LedgerApi api) : IClassFixture<LedgerApi>
         var refused = await sender.TransferAsync(recipient, 50, key);
         await refused.ShouldBeRefusedAsync(HttpStatusCode.UnprocessableEntity, "Wallet.InsufficientFunds");
 
-        await sender.DepositAsync(90);
+        await api.DepositAsync(sender, 90);
         var retried = await sender.TransferAsync(recipient, 50, key);
 
         retried.StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -162,7 +162,7 @@ public sealed class TransferTests(LedgerApi api) : IClassFixture<LedgerApi>
         var customer = await api.NewCustomerAsync();
         for (var i = 1; i <= 7; i++)
         {
-            await customer.DepositAsync(i);
+            await api.DepositAsync(customer, i);
         }
 
         var amounts = new List<decimal>();
@@ -174,7 +174,7 @@ public sealed class TransferTests(LedgerApi api) : IClassFixture<LedgerApi>
             cursor = page.NextCursor;
 
             // Something new arrives between two pages. With OFFSET this would repeat a line.
-            await customer.DepositAsync(100);
+            await api.DepositAsync(customer, 100);
         }
         while (cursor is not null);
 

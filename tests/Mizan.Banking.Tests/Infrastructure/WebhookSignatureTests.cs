@@ -60,7 +60,7 @@ public sealed class WebhookSignatureTests
     private static bool IsGenuine(
         string? header, string report = Report, string secret = "secret of the tests", DateTimeOffset? now = null)
     {
-        var options = Options.Create(new BankOptions { WebhookSecret = secret });
+        var options = Options.Create(new BankOptions { Secret = secret });
         return new WebhookSignature(options, new FakeTimeProvider(now ?? SignedAt))
             .IsGenuine(header, Encoding.UTF8.GetBytes(report));
     }

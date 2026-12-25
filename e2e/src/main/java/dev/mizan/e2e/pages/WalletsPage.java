@@ -56,6 +56,7 @@ public final class WalletsPage {
         return Money.parse(ui.textOf(BALANCE));
     }
 
+    /** Leads to the payment page of the bank, unless there is something wrong with the amount. */
     public void deposit(String amount) {
         bringToFront("deposit");
         ui.type(DEPOSIT_AMOUNT, amount);

@@ -63,33 +63,29 @@ public sealed class LedgerTransaction : AggregateRoot
         IReadOnlyList<LedgerEntry> entries) =>
         new(id, type, amount, description, initiatedBy, followUpOf, postedAt, entries);
 
-    public static Result<LedgerTransaction> Deposit(
-        SettlementAccount settlement,
-        Wallet wallet,
-        Money amount,
-        Guid initiatedBy,
-        DateTimeOffset now)
+    /// <summary>
+    /// Money has arrived at the bank that belongs into this wallet. It is there, so nothing can be refused any more, not
+    /// even if the wallet has been frozen in the meantime.
+    /// </summary>
+    /// <param name="id">Chosen by whoever has seen the money arrive. So it cannot be booked twice.</param>
+    /// <param name="settlement">The bank.</param>
+    /// <param name="wallet">Where the money belongs.</param>
+    /// <param name="amount">How much has arrived.</param>
+    /// <param name="now">When it is booked.</param>
+    public static LedgerTransaction Deposit(
+        Guid id, SettlementAccount settlement, Wallet wallet, Money amount, DateTimeOffset now)
     {
-        if (wallet.IsFrozen)
-        {
-            return WalletErrors.Frozen;
-        }
-
         var posted = Post(
             TransactionType.Deposit,
             amount,
             [new Leg(settlement, -amount), new Leg(wallet, amount)],
             description: null,
-            initiatedBy,
+            wallet.Owner.Id,
             followUpOf: null,
-            now);
+            now,
+            id).Value;
 
-        if (posted.IsSuccess)
-        {
-            posted.Value.Raise(new MoneyDeposited(
-                Guid.CreateVersion7(now), now, posted.Value.Id, amount, wallet.Identity));
-        }
-
+        posted.Raise(new MoneyDeposited(Guid.CreateVersion7(now), now, posted.Id, amount, wallet.Identity));
         return posted;
     }
 
@@ -229,34 +225,38 @@ public sealed class LedgerTransaction : AggregateRoot
     }
 
     /// <summary>
-    /// Undoes a transaction by posting its mirror image. Frozen wallets take part on purpose: freezing
-    /// a wallet and then returning the money is how fraud is handled.
+    /// Undoes a transfer by posting its mirror image. Frozen wallets take part on purpose: freezing a wallet and then
+    /// returning the money is how fraud is handled.
     /// </summary>
-    /// <param name="accounts">Every account that the original transaction touched.</param>
+    /// <param name="original">The transfer.</param>
+    /// <param name="wallets">Both wallets that it has touched.</param>
+    /// <param name="reason">Why it has to be undone.</param>
+    /// <param name="initiatedBy">Who says so.</param>
+    /// <param name="now">When that is.</param>
     public static Result<LedgerTransaction> Reverse(
         LedgerTransaction original,
-        IReadOnlyCollection<LedgerAccount> accounts,
+        IReadOnlyCollection<Wallet> wallets,
         string reason,
         Guid initiatedBy,
         DateTimeOffset now)
     {
-        if (original.Type == TransactionType.Reversal)
+        // Everything else has to do with a bank, or undoes something itself. To book it back here would not bring any money
+        // back from there.
+        if (original.Type != TransactionType.Transfer)
         {
-            return LedgerErrors.CannotReverseReversal;
+            return LedgerErrors.NotReversible;
         }
 
-        // While the bank is at it, giving the money back would mean to pay it twice.
-        if (original.Type is TransactionType.Withdrawal or TransactionType.Payout or TransactionType.Return)
-        {
-            return LedgerErrors.CannotReverseWithdrawal;
-        }
-
-        var legs = original.Entries
-            .Select(entry => new Leg(accounts.Single(account => account.Id == entry.AccountId), -entry.Amount))
-            .ToList();
-
+        var recipient = FindWallet(entry => entry.Amount.Amount > 0);
+        var sender = FindWallet(entry => entry.Amount.Amount < 0);
         var posted = Post(
-            TransactionType.Reversal, original.Amount, legs, reason, initiatedBy, original.Id, now);
+            TransactionType.Reversal,
+            original.Amount,
+            [new Leg(recipient, -original.Amount), new Leg(sender, original.Amount)],
+            reason,
+            initiatedBy,
+            original.Id,
+            now);
 
         if (posted.IsSuccess)
         {
@@ -266,17 +266,14 @@ public sealed class LedgerTransaction : AggregateRoot
                 posted.Value.Id,
                 original.Id,
                 original.Amount,
-                From: FindWallet(change => change.Amount < 0)!.Identity,
-                To: FindWallet(change => change.Amount > 0)?.Identity));
+                From: recipient.Identity,
+                To: sender.Identity));
         }
 
         return posted;
 
-        Wallet? FindWallet(Func<Money, bool> hasChange) => legs
-            .Where(leg => hasChange(leg.Change))
-            .Select(leg => leg.Account)
-            .OfType<Wallet>()
-            .SingleOrDefault();
+        Wallet FindWallet(Func<LedgerEntry, bool> isMeant) =>
+            wallets.Single(wallet => wallet.Id == original.Entries.Single(isMeant).AccountId);
     }
 
     /// <summary>Nothing can be refused any more: the money has already left the wallet.</summary>
@@ -294,7 +291,8 @@ public sealed class LedgerTransaction : AggregateRoot
         string? description,
         Guid initiatedBy,
         Guid? followUpOf,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        Guid? id = null)
     {
         foreach (var leg in legs)
         {
@@ -315,7 +313,7 @@ public sealed class LedgerTransaction : AggregateRoot
             .ToList();
 
         return new LedgerTransaction(
-            Guid.CreateVersion7(now), type, amount, description, initiatedBy, followUpOf, now, entries);
+            id ?? Guid.CreateVersion7(now), type, amount, description, initiatedBy, followUpOf, now, entries);
     }
 
     private readonly record struct Leg(LedgerAccount Account, Money Change);

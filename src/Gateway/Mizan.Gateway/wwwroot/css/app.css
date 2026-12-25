@@ -259,6 +259,11 @@ select {
   padding: 0.65rem 0.9rem;
 }
 
+.notice.is-good {
+  background: var(--bar);
+  border-color: #2f7a3c;
+}
+
 /* Printer paper */
 
 .sheet {

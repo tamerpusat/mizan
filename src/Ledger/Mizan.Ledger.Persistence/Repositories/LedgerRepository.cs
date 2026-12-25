@@ -1,6 +1,7 @@
 using Mizan.Database;
 using Mizan.Ledger.Application.Messages;
 using Mizan.Ledger.Domain.Transactions;
+using Mizan.SharedKernel;
 
 namespace Mizan.Ledger.Persistence.Repositories;
 

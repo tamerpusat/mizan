@@ -56,9 +56,9 @@ application can never say is reported as a mistake in the scenario.
 
 ## A bank for every scenario
 
-Money is paid out by a [test bank](../src/TestBank/Mizan.TestBank/Habit.cs), which does what real banks do on a bad day. The
-last four digits of an account tell it what that is. So scenarios about different troubles can run at the same time, against
-the same bank:
+Money comes from a [test bank](../src/TestBank/Mizan.TestBank/Habit.cs) and goes back there, and the bank does what real banks
+do on a bad day. When it has to pay, the last four digits of the account tell it what that is. When a customer pays, they
+choose it on the payment page. So scenarios about different troubles can run at the same time, against the same bank:
 
 ```gherkin
 Scenario: The bank loses its first answer

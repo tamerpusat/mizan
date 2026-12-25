@@ -17,7 +17,7 @@
     {"user": "risk", "vhost": "/", "configure": "^$", "write": "^ledger\\.commands$", "read": "^risk$"}
   ],
   "topic_permissions": [
-    {"user": "banking", "vhost": "/", "exchange": "ledger.commands", "write": "^ledger\\.commands\\.(complete|return)-withdrawal\\.", "read": "^$"},
+    {"user": "banking", "vhost": "/", "exchange": "ledger.commands", "write": "^ledger\\.commands\\.(complete-withdrawal|return-withdrawal|deposit-money)\\.", "read": "^$"},
     {"user": "risk", "vhost": "/", "exchange": "ledger.commands", "write": "^ledger\\.commands\\.(freeze|unfreeze)-wallet\\.", "read": "^$"}
   ],
   "exchanges": [
@@ -41,8 +41,12 @@
     {"source": "ledger.events", "vhost": "/", "destination": "notifications", "destination_type": "queue", "routing_key": "ledger.events.withdrawal-completed.v1", "arguments": {}},
     {"source": "ledger.events", "vhost": "/", "destination": "notifications", "destination_type": "queue", "routing_key": "ledger.events.withdrawal-returned.v1", "arguments": {}},
     {"source": "ledger.events", "vhost": "/", "destination": "banking", "destination_type": "queue", "routing_key": "ledger.events.withdrawal-requested.v1", "arguments": {}},
+    {"source": "ledger.events", "vhost": "/", "destination": "banking", "destination_type": "queue", "routing_key": "ledger.events.wallet-opened.v1", "arguments": {}},
+    {"source": "ledger.events", "vhost": "/", "destination": "banking", "destination_type": "queue", "routing_key": "ledger.events.wallet-frozen.v1", "arguments": {}},
+    {"source": "ledger.events", "vhost": "/", "destination": "banking", "destination_type": "queue", "routing_key": "ledger.events.wallet-unfrozen.v1", "arguments": {}},
     {"source": "ledger.events", "vhost": "/", "destination": "risk", "destination_type": "queue", "routing_key": "ledger.events.money-transferred.v1", "arguments": {}},
     {"source": "ledger.events", "vhost": "/", "destination": "risk", "destination_type": "queue", "routing_key": "ledger.events.withdrawal-requested.v1", "arguments": {}},
+    {"source": "ledger.commands", "vhost": "/", "destination": "ledger", "destination_type": "queue", "routing_key": "ledger.commands.deposit-money.v1", "arguments": {}},
     {"source": "ledger.commands", "vhost": "/", "destination": "ledger", "destination_type": "queue", "routing_key": "ledger.commands.complete-withdrawal.v1", "arguments": {}},
     {"source": "ledger.commands", "vhost": "/", "destination": "ledger", "destination_type": "queue", "routing_key": "ledger.commands.return-withdrawal.v1", "arguments": {}},
     {"source": "ledger.commands", "vhost": "/", "destination": "ledger", "destination_type": "queue", "routing_key": "ledger.commands.freeze-wallet.v1", "arguments": {}},

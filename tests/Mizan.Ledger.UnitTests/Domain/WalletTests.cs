@@ -1,4 +1,3 @@
-using Mizan.Ledger.Domain.Transactions;
 using Mizan.Ledger.Domain.Users;
 using Mizan.Ledger.Domain.Wallets;
 using static Mizan.Ledger.UnitTests.Domain.TestData;

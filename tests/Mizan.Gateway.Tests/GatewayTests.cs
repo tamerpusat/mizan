@@ -31,6 +31,24 @@ public sealed class GatewayTests(EchoService service) : IAsyncDisposable
             "POST", "/api/v1/transfers?a=b", "Bearer a token", "a key", """{"amount": 10}"""));
     }
 
+    /// <summary>Everybody else would only say that they have never heard of it.</summary>
+    [Theory]
+    [InlineData("/api/v1/auth/login", "ledger")]
+    [InlineData("/api/v1/wallets", "ledger")]
+    [InlineData("/api/v1/notifications", "notifications")]
+    [InlineData("/api/v1/risk/cases", "risk")]
+    [InlineData("/api/v1/top-ups", "banking")]
+    [InlineData("/webhooks/bank", "banking")]
+    public async Task Every_request_gets_to_the_service_that_is_in_charge(string path, string name)
+    {
+        await using var gateway = new TestGateway(addressOf: other => $"{service.Address}/{other}");
+
+        var response = await gateway.CreateClient().PostAsync(path, content: null, Cancellation);
+
+        (await response.Content.ReadFromJsonAsync<EchoService.Received>(Cancellation)).ShouldNotBeNull().Url
+            .ShouldBe($"/{name}{path}");
+    }
+
     /// <summary>The bank has signed every single byte of it, so nothing on the way may be changed.</summary>
     [Fact]
     public async Task What_the_bank_reports_arrives_unchanged()
@@ -50,6 +68,7 @@ public sealed class GatewayTests(EchoService service) : IAsyncDisposable
     [InlineData("/openapi/v1.json")]
     [InlineData("/openapi/ledger.json")]
     [InlineData("/docs")]
+    [InlineData("/test-bank/pay")]
     public async Task What_is_not_meant_for_customers_cannot_be_reached(string url)
     {
         var response = await _gateway.CreateClient().GetAsync(url, Cancellation);

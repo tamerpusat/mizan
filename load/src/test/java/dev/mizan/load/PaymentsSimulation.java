@@ -38,6 +38,7 @@ public final class PaymentsSimulation extends Simulation {
     private static final int AMOUNT = 1;
     private static final int LAST_AMOUNT = 2;
     private static final Duration PATIENCE = Duration.ofSeconds(Integer.getInteger("patience", 5));
+    private static final Duration A_MOMENT = Duration.ofMillis(100);
 
     private static final String PAY = "Pay";
     private static final String CATCH_UP = "Catch up";
@@ -61,7 +62,17 @@ public final class PaymentsSimulation extends Simulation {
                             .check(
                                     jsonPath("$.id").saveAs("walletId"),
                                     jsonPath("$.number").saveAs("walletNumber")))
-                    .exec(MizanApi.addMoney(FIRST_BALANCE))
+                    .exec(session -> session.remove("paymentPage").set("balance", 0))
+                    .exec(asLongAsDuring(session -> !session.contains("paymentPage"), PATIENCE)
+                            .on(pause(A_MOMENT).exec(MizanApi.startToAddMoney(FIRST_BALANCE))))
+                    .exec(MizanApi.payAtBank())
+                    .exec(asLongAsDuring(session -> session.getInt("balance") < FIRST_BALANCE, PATIENCE)
+                            .on(pause(A_MOMENT)
+                                    .exec(MizanApi.wallets("Has the money arrived?")
+                                            .check(jsonPath("$[0].balance")
+                                                    .ofInt()
+                                                    .saveAs("balance")))))
+                    .exec(session -> session.getInt("balance") < FIRST_BALANCE ? session.markAsFailed() : session)
                     .exitHereIfFailed()
                     .exec(session -> {
                         customers.add(new Customer(
@@ -105,7 +116,7 @@ public final class PaymentsSimulation extends Simulation {
             .exec(session -> actAs(session, payment(session).recipient()))
             .group(CATCH_UP)
             .on(asLongAsDuring(session -> !hasHeard(session), PATIENCE)
-                    .on(pause(Duration.ofMillis(100))
+                    .on(pause(A_MOMENT)
                             .exec(MizanApi.notifications()
                                     .check(jsonPath("$[0].amount")
                                             .ofInt()

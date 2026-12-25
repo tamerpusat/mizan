@@ -154,7 +154,6 @@ function transactionLine(transaction, onReverse) {
 /** What has become of a transaction, or what can be done about it. */
 function stateOf(transaction, onReverse) {
   switch (transaction.type) {
-    case 'Deposit':
     case 'Transfer':
       return transaction.followUp
         ? h('span', { class: 'hint', 'data-testid': 'is-reversed' }, t('reversal.isDone'))
