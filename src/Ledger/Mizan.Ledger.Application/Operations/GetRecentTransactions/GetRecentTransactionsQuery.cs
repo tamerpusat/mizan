@@ -6,7 +6,9 @@ namespace Mizan.Ledger.Application.Operations.GetRecentTransactions;
 public sealed record GetRecentTransactionsQuery(int Limit, string? WalletNumber = null)
     : IQuery<IReadOnlyList<TransactionOverview>>;
 
-/// <param name="FromNumber">Null when the money came from or went to the outside world.</param>
+/// <param name="FromNumber">Null when the money does not come from a wallet.</param>
+/// <param name="ToNumber">Null when the money does not go to a wallet.</param>
+/// <param name="FollowUp">What has become of it: "Reversal", "Payout" or "Return". Null if nothing has.</param>
 public sealed record TransactionOverview(
     Guid TransactionId,
     string Type,
@@ -15,5 +17,5 @@ public sealed record TransactionOverview(
     string? FromNumber,
     string? ToNumber,
     string? Description,
-    bool IsReversed,
+    string? FollowUp,
     DateTimeOffset PostedAt);

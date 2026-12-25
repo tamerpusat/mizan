@@ -3,7 +3,7 @@ import { h, keyedList } from '../dom.js';
 import { clearMessages, field, formMessage, onSubmit, refuse, showSuccess, walletNumberField } from '../forms.js';
 import { formatAmount, formatMoment, formatMoney, formatTime, formatWalletNumber } from '../format.js';
 import { t } from '../i18n.js';
-import { amountCell, columns, page, sheet, stamp } from '../layout.js';
+import { columns, page, sheet, stamp, withdrawalProgress } from '../layout.js';
 import { autoRefresh } from '../refresh.js';
 import { casesSection } from './cases.js';
 
@@ -58,6 +58,7 @@ function trialBalanceSection() {
           [t('column.credits'), 'number'],
           [t('column.difference'), 'number'],
           [t('column.held'), 'number'],
+          [t('column.inTransit'), 'number'],
           [t('column.wallets'), 'number'],
           [t('column.mismatches'), 'number']),
         body)),
@@ -73,6 +74,7 @@ const trialBalanceLine = (line) =>
     h('td', { class: 'number' }, formatAmount(line.totalCredits)),
     h('td', { class: 'number', 'data-testid': 'difference' }, formatAmount(line.difference)),
     h('td', { class: 'number' }, formatAmount(line.walletBalances)),
+    h('td', { class: 'number', 'data-testid': 'in-transit' }, formatAmount(line.inTransit)),
     h('td', { class: 'number' }, String(line.walletCount)),
     h('td', { class: 'number', 'data-testid': 'mismatches' }, String(line.mismatchedWallets)));
 
@@ -119,7 +121,7 @@ function transactionSection(onReverse) {
           t('column.to'),
           t('column.description'),
           [t('column.amount'), 'number'],
-          t('column.reversal')),
+          t('column.state')),
         body)),
       empty),
     notice: live.notice,
@@ -128,22 +130,40 @@ function transactionSection(onReverse) {
   };
 }
 
-function transactionLine(transaction, onReverse) {
-  const { type, fromNumber, toNumber, description, amount, currency, isReversed, postedAt } = transaction;
-  const account = (number) => h('td', { class: number ? 'figure' : 'hint' }, number ? formatWalletNumber(number) : t('bank'));
+/** On which side the money is, or was, neither in a wallet nor at a bank. */
+const IN_TRANSIT = { Withdrawal: 'to', Payout: 'from', Return: 'from' };
 
-  let action = h('button', { class: 'link', type: 'button', 'data-testid': 'reverse', onclick: () => onReverse(transaction) }, t('reversal.action'));
-  if (isReversed) action = h('span', { class: 'hint', 'data-testid': 'is-reversed' }, t('reversal.isDone'));
-  if (type === 'Reversal') action = null;
+function transactionLine(transaction, onReverse) {
+  const { type, fromNumber, toNumber, description, amount, currency, postedAt } = transaction;
+  const account = (side, number) => {
+    if (number) return h('td', { class: 'figure' }, formatWalletNumber(number));
+    return h('td', { class: 'hint' }, IN_TRANSIT[type] === side ? t('inTransit') : t('bank'));
+  };
 
   return h('tr', { 'data-testid': 'transaction' },
     h('td', { class: 'moment' }, formatMoment(postedAt)),
     h('td', {}, t(`transaction.${type}`)),
-    account(fromNumber),
-    account(toNumber),
-    h('td', { 'data-testid': 'transaction-description' }, description),
+    account('from', fromNumber),
+    account('to', toNumber),
+    // Of a withdrawal, this is the number of an account.
+    h('td', { class: type in IN_TRANSIT && 'figure', 'data-testid': 'transaction-description' }, description),
     h('td', { class: 'number' }, formatMoney(amount, currency)),
-    h('td', {}, action));
+    h('td', {}, stateOf(transaction, onReverse)));
+}
+
+/** What has become of a transaction, or what can be done about it. */
+function stateOf(transaction, onReverse) {
+  switch (transaction.type) {
+    case 'Deposit':
+    case 'Transfer':
+      return transaction.followUp
+        ? h('span', { class: 'hint', 'data-testid': 'is-reversed' }, t('reversal.isDone'))
+        : h('button', { class: 'link', type: 'button', 'data-testid': 'reverse', onclick: () => onReverse(transaction) }, t('reversal.action'));
+    case 'Withdrawal':
+      return withdrawalProgress(transaction);
+    default:
+      return null;
+  }
 }
 
 function reversalDialog(onReversed) {

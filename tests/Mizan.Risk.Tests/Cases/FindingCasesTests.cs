@@ -37,6 +37,36 @@ public sealed class FindingCasesTests(RiskApi api) : IClassFixture<RiskApi>
         (await api.GetCasesAsync(elif)).ShouldBeEmpty();
     }
 
+    /// <summary>For whoever wants to hide where money goes, a bank is as good as another wallet.</summary>
+    [Fact]
+    public async Task Whoever_has_a_lot_of_money_paid_out_at_once_is_stopped_too()
+    {
+        var can = NewWallet();
+        await api.HearAboutTransferAsync(NewWallet(), can, 15_000, Morning);
+
+        await api.HearAboutWithdrawalAsync(can, 9_900, Morning.AddMinutes(10));
+        await api.HearAboutWithdrawalAsync(can, 5_000, Morning.AddMinutes(11));
+
+        var suspicion = await api.WaitForCaseAsync(can);
+        (suspicion.Pattern, suspicion.IsUrgent, suspicion.Received, suspicion.Sent)
+            .ShouldBe(("PassThrough", true, 15_000m, 14_900m));
+        await api.Ledger.HearAsync<FreezeWallet>(command => command.WalletId == can.WalletId);
+    }
+
+    /// <summary>One payment after the other, each a little below what is looked at more closely, and it does not matter how.</summary>
+    [Fact]
+    public async Task Whoever_splits_a_large_amount_between_a_bank_and_other_customers_has_to_be_looked_at()
+    {
+        var can = NewWallet();
+
+        await api.HearAboutWithdrawalAsync(can, 9_500, Morning);
+        await api.HearAboutTransferAsync(can, NewWallet(), 9_500, Morning.AddHours(1));
+        await api.HearAboutWithdrawalAsync(can, 9_500, Morning.AddHours(2));
+
+        var suspicion = await api.WaitForCaseAsync(can);
+        (suspicion.Pattern, suspicion.Sent, suspicion.Count).ShouldBe(("Splitting", 28_500m, 3));
+    }
+
     [Fact]
     public async Task Whoever_takes_their_time_is_not_suspicious()
     {

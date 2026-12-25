@@ -96,7 +96,7 @@ internal sealed class ApplicationFixture : IDisposable
             TestData.Now);
 
         Wallets.GetForUpdateAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([wallet]);
-        Ledger.GetSettlementAccountAsync(wallet.Currency, Arg.Any<CancellationToken>()).Returns(TestData.Settlement());
+        Ledger.GetHouseAccountsAsync(wallet.Currency, Arg.Any<CancellationToken>()).Returns(TestData.House());
         return wallet;
     }
 

@@ -69,6 +69,7 @@ services:
       - ledger
       - notifications
       - risk
+      - banking
 
   # Customers, wallets, payments, and the books that prove them.
   ledger:
@@ -90,7 +91,7 @@ services:
 
   ledger-db:
     <<: *database
-    # For a service that runs outside of its container, for example in a debugger. The other database and the broker
+    # For a service that runs outside of its container, for example in a debugger. The other databases and the broker
     # can be reached in the same way.
     ports:
       - "127.0.0.1:15432:5432"
@@ -152,6 +153,49 @@ services:
       POSTGRES_PASSWORD: risk
     volumes:
       - risk-data:/var/lib/postgresql/data
+
+  # Has money paid out by a bank, and finds out what has become of it.
+  banking:
+    <<: [*application, *can-wait]
+    build:
+      target: banking
+    environment:
+      <<: [*environment, *tokens]
+      ConnectionStrings__Database: Host=banking-db;Database=banking;Username=banking;Password=banking;Gss Encryption Mode=Disable;Maximum Pool Size=30
+      ConnectionStrings__Broker: amqp://banking:banking@broker
+      Bank__Address: http://test-bank:8080
+      # So that nobody has to wait for a minute to see what happens when the bank forgets to report something.
+      Bank__AskAgainAfter: "00:00:10"
+    depends_on:
+      banking-db:
+        condition: service_healthy
+      broker:
+        condition: service_healthy
+      test-bank:
+        condition: service_started
+
+  banking-db:
+    <<: [*database, *can-wait]
+    ports:
+      - "127.0.0.1:15435:5432"
+    environment:
+      <<: *database-environment
+      POSTGRES_USER: banking
+      POSTGRES_PASSWORD: banking
+    volumes:
+      - banking-data:/var/lib/postgresql/data
+
+  # In place of a real bank. It moves no money, and it can lose answers, repeat itself and refuse: the last four digits of
+  # the account decide what it does (src/TestBank/Mizan.TestBank/Habit.cs).
+  test-bank:
+    <<: [*application, *can-wait]
+    build:
+      target: test-bank
+    ports:
+      - "127.0.0.1:8090:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Bank__ReportTo: http://gateway:8080/webhooks/bank
 
   # Takes messages from one service to another, and keeps them while somebody is away. What it is doing can be seen on
   # http://localhost:15672 with the user name "operator" and the same password.
@@ -229,3 +273,4 @@ volumes:
   ledger-data:
   notifications-data:
   risk-data:
+  banking-data:

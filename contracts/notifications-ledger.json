@@ -310,6 +310,113 @@
       },
       "pending": false,
       "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "amount": 80,
+          "currency": "TRY",
+          "from": {
+            "ownerId": "a5e00000-0000-4000-8000-000000000001"
+          },
+          "reason": "AccountClosed"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a withdrawal that could not be paid out",
+      "matchingRules": {
+        "body": {
+          "$.amount": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.from.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.reason": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.withdrawal-returned.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "amount": 75,
+          "currency": "TRY",
+          "from": {
+            "ownerId": "a5e00000-0000-4000-8000-000000000001"
+          }
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a withdrawal that was paid out",
+      "matchingRules": {
+        "body": {
+          "$.amount": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.from.ownerId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.withdrawal-completed.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
     }
   ],
   "metadata": {

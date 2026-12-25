@@ -75,7 +75,7 @@ jobs:
 
       - name: Show the logs of the application
         if: failure()
-        run: docker compose logs gateway ledger notifications risk broker
+        run: docker compose logs gateway ledger notifications risk banking test-bank broker
 
       - name: Write the report
         if: ${{ !cancelled() }}
@@ -122,4 +122,4 @@ jobs:
 
       - name: Show the logs of the application
         if: failure()
-        run: docker compose logs gateway ledger notifications risk broker
+        run: docker compose logs gateway ledger notifications risk banking test-bank broker

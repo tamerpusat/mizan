@@ -40,5 +40,5 @@ public sealed class StatementTests : IDisposable
     public void Dispose() => _app.Dispose();
 
     private static StatementLine Line(int entryId) =>
-        new(entryId, Guid.NewGuid(), "Deposit", 1, 1, null, null, TestData.Now);
+        new(entryId, Guid.NewGuid(), "Deposit", 1, 1, null, null, null, TestData.Now);
 }

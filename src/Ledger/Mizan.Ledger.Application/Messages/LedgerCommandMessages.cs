@@ -10,6 +10,15 @@ namespace Mizan.Ledger.Application.Messages;
 [MessageName("ledger.commands.freeze-wallet.v1")]
 public sealed record FreezeWalletMessage(Guid WalletId, Guid CaseId);
 
+/// <param name="TransactionId">Which withdrawal the bank has paid out.</param>
+[MessageName("ledger.commands.complete-withdrawal.v1")]
+public sealed record CompleteWithdrawalMessage(Guid TransactionId);
+
+/// <param name="TransactionId">Which withdrawal the bank could not pay out.</param>
+/// <param name="Reason">Why, in one word such as "AccountClosed".</param>
+[MessageName("ledger.commands.return-withdrawal.v1")]
+public sealed record ReturnWithdrawalMessage(Guid TransactionId, string Reason);
+
 /// <param name="WalletId">Which wallet can be used again, unless it is frozen for another reason.</param>
 /// <param name="CaseId">Which case of the risk service is no reason any more.</param>
 [MessageName("ledger.commands.unfreeze-wallet.v1")]

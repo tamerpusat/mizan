@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mizan.Workers;
 
 namespace Mizan.Messaging.Inbox;
 

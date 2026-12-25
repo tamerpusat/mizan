@@ -15,7 +15,7 @@ public sealed class LedgerTransaction : AggregateRoot
         Money amount,
         string? description,
         Guid initiatedBy,
-        Guid? reversalOf,
+        Guid? followUpOf,
         DateTimeOffset postedAt,
         IReadOnlyList<LedgerEntry> entries)
         : base(id)
@@ -29,7 +29,7 @@ public sealed class LedgerTransaction : AggregateRoot
         Amount = amount;
         Description = description;
         InitiatedBy = initiatedBy;
-        ReversalOf = reversalOf;
+        FollowUpOf = followUpOf;
         PostedAt = postedAt;
         Entries = entries;
     }
@@ -42,7 +42,10 @@ public sealed class LedgerTransaction : AggregateRoot
 
     public Guid InitiatedBy { get; }
 
-    public Guid? ReversalOf { get; }
+    /// <summary>
+    /// The transaction that this one undoes or completes. Whatever the application does, the database accepts only one.
+    /// </summary>
+    public Guid? FollowUpOf { get; }
 
     public DateTimeOffset PostedAt { get; }
 
@@ -55,10 +58,10 @@ public sealed class LedgerTransaction : AggregateRoot
         Money amount,
         string? description,
         Guid initiatedBy,
-        Guid? reversalOf,
+        Guid? followUpOf,
         DateTimeOffset postedAt,
         IReadOnlyList<LedgerEntry> entries) =>
-        new(id, type, amount, description, initiatedBy, reversalOf, postedAt, entries);
+        new(id, type, amount, description, initiatedBy, followUpOf, postedAt, entries);
 
     public static Result<LedgerTransaction> Deposit(
         SettlementAccount settlement,
@@ -78,7 +81,7 @@ public sealed class LedgerTransaction : AggregateRoot
             [new Leg(settlement, -amount), new Leg(wallet, amount)],
             description: null,
             initiatedBy,
-            reversalOf: null,
+            followUpOf: null,
             now);
 
         if (posted.IsSuccess)
@@ -132,7 +135,7 @@ public sealed class LedgerTransaction : AggregateRoot
             [new Leg(source, -amount), new Leg(destination, amount)],
             description,
             initiatedBy,
-            reversalOf: null,
+            followUpOf: null,
             now);
 
         if (posted.IsSuccess)
@@ -141,6 +144,87 @@ public sealed class LedgerTransaction : AggregateRoot
                 Guid.CreateVersion7(now), now, posted.Value.Id, amount, source.Identity, destination.Identity));
         }
 
+        return posted;
+    }
+
+    /// <summary>Takes money out of a wallet. Until the bank has paid it out, it is on its way.</summary>
+    /// <param name="sentInLast24Hours">What has already left the wallet, to enforce its daily limit.</param>
+    public static Result<LedgerTransaction> Withdraw(
+        Wallet wallet,
+        InTransitAccount inTransit,
+        Iban iban,
+        Money amount,
+        Money sentInLast24Hours,
+        Guid initiatedBy,
+        DateTimeOffset now)
+    {
+        if (wallet.IsFrozen)
+        {
+            return WalletErrors.Frozen;
+        }
+
+        if (sentInLast24Hours + amount > wallet.DailyTransferLimit)
+        {
+            return LedgerErrors.DailyLimitExceeded(wallet.DailyTransferLimit);
+        }
+
+        var posted = Post(
+            TransactionType.Withdrawal,
+            amount,
+            [new Leg(wallet, -amount), new Leg(inTransit, amount)],
+            iban.Masked,
+            initiatedBy,
+            followUpOf: null,
+            now);
+
+        if (posted.IsSuccess)
+        {
+            posted.Value.Raise(new WithdrawalRequested(
+                Guid.CreateVersion7(now), now, posted.Value.Id, amount, wallet.Identity, iban));
+        }
+
+        return posted;
+    }
+
+    /// <summary>The bank has paid out what was withdrawn.</summary>
+    /// <param name="withdrawal">The withdrawal.</param>
+    /// <param name="wallet">The wallet that the money came from. Nothing changes in it any more.</param>
+    /// <param name="accounts">The accounts between which the money moves.</param>
+    /// <param name="now">When the bank said so.</param>
+    public static LedgerTransaction PayOut(
+        LedgerTransaction withdrawal, Wallet wallet, HouseAccounts accounts, DateTimeOffset now)
+    {
+        var posted = Finish(
+            withdrawal,
+            TransactionType.Payout,
+            [new Leg(accounts.InTransit, -withdrawal.Amount), new Leg(accounts.Settlement, withdrawal.Amount)],
+            now);
+
+        posted.Raise(new WithdrawalCompleted(
+            Guid.CreateVersion7(now), now, withdrawal.Id, withdrawal.Amount, wallet.Identity));
+        return posted;
+    }
+
+    /// <summary>
+    /// The bank could not pay the money out, so it goes back to the wallet. Also to a frozen one: it belongs to nobody
+    /// else.
+    /// </summary>
+    /// <param name="withdrawal">The withdrawal.</param>
+    /// <param name="wallet">The wallet that the money came from.</param>
+    /// <param name="accounts">The accounts of the house.</param>
+    /// <param name="reason">What the bank says.</param>
+    /// <param name="now">When it said so.</param>
+    public static LedgerTransaction Return(
+        LedgerTransaction withdrawal, Wallet wallet, HouseAccounts accounts, string reason, DateTimeOffset now)
+    {
+        var posted = Finish(
+            withdrawal,
+            TransactionType.Return,
+            [new Leg(accounts.InTransit, -withdrawal.Amount), new Leg(wallet, withdrawal.Amount)],
+            now);
+
+        posted.Raise(new WithdrawalReturned(
+            Guid.CreateVersion7(now), now, withdrawal.Id, withdrawal.Amount, wallet.Identity, reason));
         return posted;
     }
 
@@ -159,6 +243,12 @@ public sealed class LedgerTransaction : AggregateRoot
         if (original.Type == TransactionType.Reversal)
         {
             return LedgerErrors.CannotReverseReversal;
+        }
+
+        // While the bank is at it, giving the money back would mean to pay it twice.
+        if (original.Type is TransactionType.Withdrawal or TransactionType.Payout or TransactionType.Return)
+        {
+            return LedgerErrors.CannotReverseWithdrawal;
         }
 
         var legs = original.Entries
@@ -189,6 +279,13 @@ public sealed class LedgerTransaction : AggregateRoot
             .SingleOrDefault();
     }
 
+    /// <summary>Nothing can be refused any more: the money has already left the wallet.</summary>
+    private static LedgerTransaction Finish(
+        LedgerTransaction withdrawal, TransactionType type, IReadOnlyList<Leg> legs, DateTimeOffset now) =>
+        withdrawal.Type == TransactionType.Withdrawal
+            ? Post(type, withdrawal.Amount, legs, withdrawal.Description, withdrawal.InitiatedBy, withdrawal.Id, now).Value
+            : throw new InvalidOperationException($"{withdrawal.Id} is no withdrawal, but a {withdrawal.Type}.");
+
     /// <summary>Checks every leg before applying any, so a refused posting leaves no trace.</summary>
     private static Result<LedgerTransaction> Post(
         TransactionType type,
@@ -196,7 +293,7 @@ public sealed class LedgerTransaction : AggregateRoot
         IReadOnlyList<Leg> legs,
         string? description,
         Guid initiatedBy,
-        Guid? reversalOf,
+        Guid? followUpOf,
         DateTimeOffset now)
     {
         foreach (var leg in legs)
@@ -218,7 +315,7 @@ public sealed class LedgerTransaction : AggregateRoot
             .ToList();
 
         return new LedgerTransaction(
-            Guid.CreateVersion7(now), type, amount, description, initiatedBy, reversalOf, now, entries);
+            Guid.CreateVersion7(now), type, amount, description, initiatedBy, followUpOf, now, entries);
     }
 
     private readonly record struct Leg(LedgerAccount Account, Money Change);

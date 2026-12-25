@@ -21,6 +21,7 @@ internal sealed class GetNotificationsHandler(INotificationRepository notificati
                 notification.Amount,
                 notification.Currency,
                 notification.Counterparty,
+                notification.Reason,
                 notification.CreatedAt))]);
     }
 }

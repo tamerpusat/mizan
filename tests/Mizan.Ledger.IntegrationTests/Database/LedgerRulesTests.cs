@@ -29,6 +29,10 @@ public sealed class LedgerRulesTests(PostgresServer server) : IAsyncLifetime
                 ('00000000-0000-0000-0000-00000000000a', 'Wallet', 'TRY', now(), '00000000-0000-0000-0000-000000000001', 'A', 90, 100, 'Active'),
                 ('00000000-0000-0000-0000-00000000000b', 'Wallet', 'TRY', now(), '00000000-0000-0000-0000-000000000002', 'B', 10, 100, 'Active'),
                 ('00000000-0000-0000-0000-00000000000c', 'Wallet', 'USD', now(), '00000000-0000-0000-0000-000000000002', 'C', 10, 100, 'Active');
+
+            -- Easier to tell apart if their ids are known.
+            UPDATE accounts SET id = '00000000-0000-0000-0000-00000000000d' WHERE kind = 'InTransit' AND currency = 'TRY';
+            UPDATE accounts SET id = '00000000-0000-0000-0000-00000000000e' WHERE kind = 'Settlement' AND currency = 'TRY';
             """);
         await RunAsync(Transaction(id: 1) + Entry(1, 'a', -10) + Entry(1, 'b', 10));
     }
@@ -69,18 +73,44 @@ public sealed class LedgerRulesTests(PostgresServer server) : IAsyncLifetime
     [Fact]
     public async Task A_transaction_can_only_be_reversed_once()
     {
-        await RunAsync(Transaction(id: 2, reversalOf: 1) + Entry(2, 'a', 10) + Entry(2, 'b', -10));
+        await RunAsync(Transaction(id: 2, "Reversal", followUpOf: 1) + Entry(2, 'a', 10) + Entry(2, 'b', -10));
 
         await ShouldBeRefusedAsync(
-            Transaction(id: 3, reversalOf: 1) + Entry(3, 'a', 10) + Entry(3, 'b', -10),
+            Transaction(id: 3, "Reversal", followUpOf: 1) + Entry(3, 'a', 10) + Entry(3, 'b', -10),
             PostgresErrorCodes.UniqueViolation);
     }
 
+    /// <summary>To give the money back although the bank has paid it out would mean to pay twice.</summary>
     [Fact]
-    public async Task Every_supported_currency_has_a_settlement_account()
+    public async Task A_withdrawal_is_paid_out_or_returned_and_never_both()
+    {
+        await RunAsync(Transaction(id: 2, "Withdrawal") + Entry(2, 'a', -10) + Entry(2, 'd', 10));
+        await RunAsync(Transaction(id: 3, "Payout", followUpOf: 2) + Entry(3, 'd', -10) + Entry(3, 'e', 10));
+
+        await ShouldBeRefusedAsync(
+            Transaction(id: 4, "Return", followUpOf: 2) + Entry(4, 'd', -10) + Entry(4, 'a', 10),
+            PostgresErrorCodes.UniqueViolation);
+    }
+
+    [Theory]
+    [InlineData("Payout", null)]
+    [InlineData("Return", null)]
+    [InlineData("Withdrawal", 1)]
+    public Task A_transaction_that_finishes_another_says_which_and_no_other_does(string type, int? followUpOf) =>
+        ShouldBeRefusedAsync(
+            Transaction(id: 2, type, followUpOf) + Entry(2, 'a', -10) + Entry(2, 'b', 10),
+            PostgresErrorCodes.CheckViolation);
+
+    [Theory]
+    [InlineData("Settlement")]
+    [InlineData("InTransit")]
+    public async Task Every_supported_currency_has_the_accounts_that_it_needs(string kind)
     {
         await using var command = new NpgsqlCommand(
-            "SELECT array_agg(currency) FROM accounts WHERE kind = 'Settlement'", _connection);
+            "SELECT array_agg(currency) FROM accounts WHERE kind = $1", _connection)
+        {
+            Parameters = { new() { Value = kind } },
+        };
 
         var currencies = (string[])(await command.ExecuteScalarAsync(Cancellation))!;
 
@@ -89,11 +119,11 @@ public sealed class LedgerRulesTests(PostgresServer server) : IAsyncLifetime
 
     public ValueTask DisposeAsync() => _connection.DisposeAsync();
 
-    private static string Transaction(int id, int? reversalOf = null) =>
+    private static string Transaction(int id, string type = "Transfer", int? followUpOf = null) =>
         $"""
-        INSERT INTO ledger_transactions (id, type, amount, currency, initiated_by, reversal_of, posted_at)
-        VALUES ('{Id(id)}', '{(reversalOf is null ? "Transfer" : "Reversal")}', 10, 'TRY', '{Id(1)}',
-                {(reversalOf is { } original ? $"'{Id(original)}'" : "NULL")}, now());
+        INSERT INTO ledger_transactions (id, type, amount, currency, initiated_by, follow_up_of, posted_at)
+        VALUES ('{Id(id)}', '{type}', 10, 'TRY', '{Id(1)}',
+                {(followUpOf is { } original ? $"'{Id(original)}'" : "NULL")}, now());
         """;
 
     private static string Entry(int transactionId, char account, decimal amount) =>

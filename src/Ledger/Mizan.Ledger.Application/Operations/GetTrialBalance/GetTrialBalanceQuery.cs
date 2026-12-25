@@ -15,12 +15,14 @@ public sealed record TrialBalance(IReadOnlyList<TrialBalanceLine> Lines, DateTim
 
 /// <param name="TotalDebits">Everything that left an account.</param>
 /// <param name="TotalCredits">Everything that entered an account.</param>
+/// <param name="InTransit">What has been withdrawn, and has not been paid out by the bank yet.</param>
 /// <param name="MismatchedWallets">Wallets whose stored balance differs from the sum of their entries.</param>
 public sealed record TrialBalanceLine(
     string Currency,
     decimal TotalDebits,
     decimal TotalCredits,
     decimal WalletBalances,
+    decimal InTransit,
     long WalletCount,
     long MismatchedWallets)
 {

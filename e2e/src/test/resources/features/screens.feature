@@ -35,6 +35,17 @@ Feature: Screens
       | desktop |
       | phone   |
 
+  Scenario: Withdrawing money, on a phone
+    Given Ayşe uses a phone
+    And Ayşe has a wallet with 1,000.00 TRY
+    When Ayşe withdraws 250.00 TRY
+    Then Ayşe is notified after a while "250.00 TRY has arrived in your bank account."
+    And the statement of Ayşe starts with
+      | Withdrawal  | TR45 … 0001 | -250.00   | Arrived at the bank |
+      | Money added |             | +1,000.00 |                     |
+    And the screen of Ayşe is accessible
+    And the screen of Ayşe looks like the approved picture "withdrawal-phone"
+
   Scenario Outline: The back office, on a <device>
     Given the operator uses a <device>
     And the operator always sees the same suspicious wallets

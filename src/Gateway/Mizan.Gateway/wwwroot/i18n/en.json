@@ -30,6 +30,7 @@
   "field.amount": "Amount in {currency}",
   "field.walletNumber": "Wallet number",
   "field.recipient": "To wallet number",
+  "field.iban": "IBAN",
   "field.description": "Description, if you like",
   "field.reason": "Reason",
 
@@ -44,13 +45,14 @@
   "column.credits": "Credits",
   "column.difference": "Difference",
   "column.held": "Held in wallets",
+  "column.inTransit": "On its way",
   "column.wallets": "Wallets",
   "column.mismatches": "Mismatches",
   "column.type": "Type",
   "column.from": "From",
   "column.to": "To",
   "column.description": "Description",
-  "column.reversal": "Reversal",
+  "column.state": "State",
   "column.wallet": "Wallet",
   "column.suspicion": "Why is it suspicious?",
   "column.since": "Since when?",
@@ -58,6 +60,7 @@
 
   "sum": "Sum",
   "bank": "Bank",
+  "inTransit": "On its way",
   "stamp.balanced": "Balanced",
   "stamp.outOfBalance": "Out of balance",
 
@@ -73,11 +76,13 @@
   "wallets.open": "Open wallet",
 
   "wallet.title": "{currency} wallet",
-  "wallet.hint": "Give this number to anyone who wants to pay you. You can send up to {limit} within 24 hours.",
+  "wallet.hint": "Give this number to anyone who wants to pay you. You can send or withdraw up to {limit} within 24 hours.",
+  "wallet.slips": "What would you like to do with your money?",
   "wallet.frozen": "This wallet is frozen. It can neither send nor receive money until our team unlocks it.",
   "wallet.copy": "Copy",
   "wallet.copied": "Copied",
 
+  "send.tab": "Send",
   "send.title": "Send money",
   "send.submit": "Send money",
   "send.done": "{amount} sent.",
@@ -85,10 +90,21 @@
   "send.yourWallet": "Your {currency} wallet",
   "send.recipient": "Recipient",
 
+  "deposit.tab": "Add",
   "deposit.title": "Add money",
   "deposit.submit": "Add money",
   "deposit.done": "{amount} added.",
   "deposit.hint": "This is a demo: no bank or card is charged.",
+
+  "withdraw.tab": "Withdraw",
+  "withdraw.title": "Withdraw money",
+  "withdraw.submit": "Withdraw money",
+  "withdraw.done": "{amount} is on its way to your bank. We will tell you when it has arrived.",
+  "withdraw.hint": "The account has to be in your name. This is a demo: no real account gets any money.",
+  "withdraw.example": "Use an example",
+  "withdrawal.pending": "The bank is working on it",
+  "withdrawal.arrived": "Arrived at the bank",
+  "withdrawal.returned": "The bank could not pay it out, so it came back",
 
   "notifications.title": "Notifications",
   "notifications.empty": "You will be told here when money arrives.",
@@ -97,8 +113,15 @@
   "notification.MoneyReceived": "You received {amount} from {counterparty}.",
   "notification.MoneyReturned": "A transaction was reversed: {amount} was returned to your wallet.",
   "notification.MoneyTakenBack": "A transaction was reversed: {amount} was taken back from your wallet.",
+  "notification.MoneyPaidOut": "{amount} has arrived in your bank account.",
+  "notification.MoneyNotPaidOut": "{amount} could not be paid into your bank account and is back in your wallet. {reason}",
   "notification.WalletFrozen": "Your {currency} wallet has been frozen.",
   "notification.WalletUnfrozen": "You can use your {currency} wallet again.",
+  "reason.AccountUnknown": "The bank does not know this account.",
+  "reason.AccountClosed": "The bank says that the account is closed.",
+  "reason.AccountBlocked": "The bank says that the account is blocked.",
+  "reason.NotTheOwner": "The account seems to be in somebody else’s name.",
+  "reason.Other": "Your bank can tell you why.",
 
   "statement.title": "Statement",
   "statement.empty": "Nothing here yet. Add some money to see the first entry.",
@@ -107,6 +130,8 @@
   "statement.sent": "To {name}",
   "statement.received": "From {name}",
   "statement.reversal": "Reversed by our team",
+  "statement.withdrawal": "Withdrawal",
+  "statement.return": "Withdrawal returned",
 
   "operations.title": "Trial balance",
   "operations.calculating": "Calculating…",
@@ -135,6 +160,9 @@
   "transaction.Deposit": "Deposit",
   "transaction.Transfer": "Transfer",
   "transaction.Reversal": "Reversal",
+  "transaction.Withdrawal": "Withdrawal",
+  "transaction.Payout": "Payout",
+  "transaction.Return": "Withdrawal returned",
 
   "reversal.action": "Reverse",
   "reversal.isDone": "Reversed",
@@ -172,6 +200,7 @@
   "error.IdempotencyKey.TooLong": "The payment key is too long.",
   "error.Ledger.AlreadyReversed": "This transaction has already been reversed.",
   "error.Ledger.CannotReverseReversal": "A reversal cannot itself be reversed.",
+  "error.Ledger.CannotReverseWithdrawal": "A withdrawal cannot be reversed here. The bank says what becomes of it.",
   "error.Ledger.TransactionNotFound": "The transaction was not found.",
   "error.Limit.OutOfRange": "The length of the list must be between 1 and 100.",
   "error.Money.NotPositive": "The amount must be greater than zero.",
@@ -183,7 +212,7 @@
   "error.Reason.Required": "Say why the transaction is being reversed.",
   "error.Reason.TooLong": "The reason can have at most 140 characters.",
   "error.Transfer.CurrencyMismatch": "The recipient's wallet is in a different currency.",
-  "error.Transfer.DailyLimitExceeded": "This would exceed what you can send within 24 hours.",
+  "error.Transfer.DailyLimitExceeded": "This would exceed your limit for 24 hours.",
   "error.Transfer.RecipientCannotReceive": "The recipient cannot receive money right now.",
   "error.Transfer.RecipientNotFound": "No wallet has this number.",
   "error.Transfer.SameWallet": "You cannot send money to the same wallet.",
@@ -197,5 +226,6 @@
   "error.Wallet.InvalidNumber": "This is not a valid wallet number. Check it for typing mistakes.",
   "error.Wallet.NotFound": "The wallet was not found.",
   "error.Wallet.NotFrozen": "The wallet is not frozen.",
-  "error.Wallet.NumberRequired": "Enter a wallet number."
+  "error.Wallet.NumberRequired": "Enter a wallet number.",
+  "error.Withdrawal.InvalidIban": "This is not a valid IBAN. Check it for typing mistakes."
 }

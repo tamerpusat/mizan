@@ -7,11 +7,14 @@ public interface ILedgerRepository
 
     Task<LedgerTransaction?> GetAsync(Guid transactionId, CancellationToken cancellationToken);
 
-    Task<bool> IsReversedAsync(Guid transactionId, CancellationToken cancellationToken);
+    /// <returns>What has become of the transaction: whether it was undone or completed. Null if nothing has.</returns>
+    Task<TransactionType?> FindFollowUpAsync(Guid transactionId, CancellationToken cancellationToken);
 
-    /// <summary>Sums what the wallet has sent since the given moment, leaving out transfers that were reversed.</summary>
+    /// <summary>
+    /// Sums what the wallet has sent and what was withdrawn from it since the given moment, leaving out what came back.
+    /// </summary>
     Task<Money> GetSentSinceAsync(
         Guid walletId, Currency currency, DateTimeOffset since, CancellationToken cancellationToken);
 
-    Task<SettlementAccount> GetSettlementAccountAsync(Currency currency, CancellationToken cancellationToken);
+    Task<HouseAccounts> GetHouseAccountsAsync(Currency currency, CancellationToken cancellationToken);
 }

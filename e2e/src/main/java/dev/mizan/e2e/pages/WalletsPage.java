@@ -22,6 +22,9 @@ public final class WalletsPage {
     private static final By AMOUNT = testId("send-amount");
     private static final By DESCRIPTION = testId("send-description");
     private static final By SEND = testId("send-submit");
+    private static final By IBAN = testId("withdraw-iban");
+    private static final By WITHDRAWAL_AMOUNT = testId("withdraw-amount");
+    private static final By WITHDRAW = testId("withdraw-submit");
     private static final By STATEMENT_LINES = testId("statement-line");
     private static final By OLDER_LINES = testId("load-older");
     private static final By NOTIFICATIONS = By.cssSelector("[data-testid='notification'] span");
@@ -54,11 +57,20 @@ public final class WalletsPage {
     }
 
     public void deposit(String amount) {
+        bringToFront("deposit");
         ui.type(DEPOSIT_AMOUNT, amount);
         ui.click(DEPOSIT);
     }
 
+    public void withdraw(String amount, String iban) {
+        bringToFront("withdraw");
+        ui.type(IBAN, iban);
+        ui.type(WITHDRAWAL_AMOUNT, amount);
+        ui.click(WITHDRAW);
+    }
+
     public void fillInPayment(String recipient, String amount, String description) {
+        bringToFront("send");
         ui.type(RECIPIENT, recipient);
         ui.type(AMOUNT, amount);
         ui.type(DESCRIPTION, description);
@@ -79,7 +91,8 @@ public final class WalletsPage {
                 line -> new StatementLine(
                         line.text(testId("line-title")),
                         line.text(testId("line-description")),
-                        Amounts.parse(line.text(testId("line-amount")))));
+                        Amounts.parse(line.text(testId("line-amount"))),
+                        line.text(testId("withdrawal-progress"))));
     }
 
     public boolean hasOlderEntries() {
@@ -93,5 +106,10 @@ public final class WalletsPage {
     /** The news that is on the screen right now, newest first. */
     public List<String> notifications() {
         return ui.textsOf(NOTIFICATIONS);
+    }
+
+    /** The forms lie on top of each other like index cards, and the tab of each of them sticks out. */
+    private void bringToFront(String slip) {
+        ui.click(testId("slip-" + slip));
     }
 }

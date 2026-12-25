@@ -30,13 +30,13 @@ internal static class Sql
 
     internal static class Ledger
     {
+        public static readonly string FindFollowUp = Folder.Read("Ledger.FindFollowUp");
         public static readonly string GetEntries = Folder.Read("Ledger.GetEntries");
+        public static readonly string GetHouseAccounts = Folder.Read("Ledger.GetHouseAccounts");
         public static readonly string GetSentSince = Folder.Read("Ledger.GetSentSince");
-        public static readonly string GetSettlementAccountId = Folder.Read("Ledger.GetSettlementAccountId");
         public static readonly string GetTransaction = Folder.Read("Ledger.GetTransaction");
         public static readonly string InsertEntries = Folder.Read("Ledger.InsertEntries");
         public static readonly string InsertTransaction = Folder.Read("Ledger.InsertTransaction");
-        public static readonly string IsReversed = Folder.Read("Ledger.IsReversed");
     }
 
     internal static class Operations

@@ -24,8 +24,9 @@ internal sealed class DepositMoneyHandler(
             return amount.Error;
         }
 
-        var settlement = await ledger.GetSettlementAccountAsync(wallet.Currency, cancellationToken);
-        var posted = LedgerTransaction.Deposit(settlement, wallet, amount.Value, currentUser.Id, clock.GetUtcNow());
+        var accounts = await ledger.GetHouseAccountsAsync(wallet.Currency, cancellationToken);
+        var posted = LedgerTransaction.Deposit(
+            accounts.Settlement, wallet, amount.Value, currentUser.Id, clock.GetUtcNow());
         if (posted.IsFailure)
         {
             return posted.Error;

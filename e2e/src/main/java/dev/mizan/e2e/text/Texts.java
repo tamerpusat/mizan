@@ -59,14 +59,18 @@ public final class Texts {
                 .fill(gap -> localize(match.values().get(gap), language));
     }
 
-    /** Names stay as they are, but amounts are written differently in every language. */
-    private static String localize(String value, Language language) {
+    /**
+     * Names stay as they are, but amounts are written differently in every language. And what fills a gap can be a text
+     * itself, such as a reason.
+     */
+    private String localize(String value, Language language) {
         var amount = AMOUNT.matcher(value);
-        if (!amount.matches()) {
-            return value;
+        if (amount.matches()) {
+            var currency = amount.group(2) == null ? "" : amount.group(2);
+            return language.format(Amounts.parse(amount.group(1))) + currency;
         }
-        var currency = amount.group(2) == null ? "" : amount.group(2);
-        return language.format(Amounts.parse(amount.group(1))) + currency;
+        var isText = matchesFor(value).stream().anyMatch(match -> match.gaps() == 0);
+        return isText ? translate(value, language) : value;
     }
 
     private record Match(String key, Map<String, String> values) {

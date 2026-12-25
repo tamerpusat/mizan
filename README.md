@@ -3,8 +3,8 @@
 [![CI](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml/badge.svg)](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml) [Türkçe](README.tr.md)
 
 Mizan is a digital wallet that keeps its books the way a bank does. People open wallets in different
-currencies, add money and pay each other. Every payment is booked twice, once for the sender and once for the
-recipient, in a ledger that nobody can change afterwards.
+currencies, add money, pay each other and have it paid out to their account at a bank. Every payment is booked twice, once
+for the sender and once for the recipient, in a ledger that nobody can change afterwards.
 
 The name is Turkish for *trial balance*: the calculation with which accountants prove that no money is
 missing.
@@ -25,6 +25,9 @@ docker compose up --build
 Open <http://localhost:8080> in two tabs and create an account in each. Every tab has its own customer, so you
 can send money from one to the other. The interface starts in Turkish. The switch to English is at the top.
 
+- When you withdraw money, *Use an example* fills in an account at the test bank. If its number ends in `02` instead of `01`,
+  the account is closed: `TR18 0099 9000 0000 0000 0000 02`. [The other numbers](src/TestBank/Mizan.TestBank/Habit.cs) make
+  the bank lose its answer or repeat itself.
 - For the back office, sign in as `operator@mizan.local` with the password `operator-password`.
 - The API is documented at <http://localhost:8080/docs>.
 
@@ -40,6 +43,8 @@ can send money from one to the other. The interface starts in Turkish. The switc
 | The application crashes before the recipient is told | The news is saved together with the payment, and passed on until it has arrived. Whoever gets it twice notices | [`OutboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/OutboxTests.cs), [`InboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/InboxTests.cs) |
 | A service, its database or the message broker is away | Payments go on, and whatever the others have missed waits for them | [`DeliveryTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/DeliveryTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
 | One service changes a message, and another one can no longer read it | Every service writes down what it needs, and the others compare that with what they really send | [`ContractTests`](tests/Mizan.Ledger.IntegrationTests/Api/ContractTests.cs), [`contracts`](contracts) |
+| A bank pays money out, and its answer gets lost | Nobody takes that for a no. The bank is asked again under the same reference, until it is certain what has become of the money | [`PayoutTests`](tests/Mizan.Banking.Tests/Payouts/PayoutTests.cs), [`withdrawals.feature`](e2e/src/test/resources/features/withdrawals.feature) |
+| Somebody pretends to be the bank | The bank signs everything that it reports, together with the time | [`WebhookSignatureTests`](tests/Mizan.Banking.Tests/Infrastructure/WebhookSignatureTests.cs), [`ReportTests`](tests/Mizan.Banking.Tests/Payouts/ReportTests.cs) |
 | Somebody uses a wallet to hide where stolen money goes | A service looks at every payment for suspicious patterns. If it is urgent, the wallet is frozen at once, and an operator decides | [`FindingCasesTests`](tests/Mizan.Risk.Tests/Cases/FindingCasesTests.cs), [`risk.feature`](e2e/src/test/resources/features/risk.feature) |
 | Everybody pays at the same moment, and nobody gets an answer | An instance takes on only what it can finish soon, and asks the others at once to come back in a second | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [the load test](load/README.md) |
 
@@ -59,9 +64,13 @@ flowchart LR
     Gateway --> Ledger --> ledgerdb[(PostgreSQL)]
     Gateway --> Notifications --> notificationsdb[(PostgreSQL)]
     Gateway --> Risk --> riskdb[(PostgreSQL)]
-    Ledger -. "money transferred" .-> RabbitMQ -.-> Notifications
-    RabbitMQ -.-> Risk
-    Risk -. "freeze this wallet" .-> RabbitMQ -.-> Ledger
+    Gateway --> Banking --> bankingdb[(PostgreSQL)]
+    Ledger -. "what has happened" .-> RabbitMQ
+    RabbitMQ -.-> Notifications & Risk & Banking
+    Risk -. "freeze this wallet" .-> RabbitMQ
+    Banking -. "this has been paid out" .-> RabbitMQ
+    RabbitMQ -.-> Ledger
+    Banking <--> Bank[A bank]
 ```
 
 | Folder | What is in it |
@@ -70,6 +79,8 @@ flowchart LR
 | [`Ledger`](src/Ledger) | The service that keeps the books: customers, wallets and payments |
 | [`Notifications`](src/Notifications) | The service that tells customers what has happened to their money |
 | [`Risk`](src/Risk) | The service that looks for suspicious wallets |
+| [`Banking`](src/Banking) | The service that has money paid out by a bank, and finds out what has become of it |
+| [`TestBank`](src/TestBank) | A bank for development and tests, which can also lose answers, repeat itself and refuse. It is no part of the product |
 | [`BuildingBlocks`](src/BuildingBlocks) | What every service needs and nobody should write twice: the pipeline around the use cases, transactions, migrations, messages, tokens, measurements |
 
 The ledger consists of layers, each in a project of its own. An arrow means "depends on". The rules about money are at
@@ -101,7 +112,7 @@ So a handler contains its use case and nothing else. A good place to start readi
 [`TransferMoneyHandler`](src/Ledger/Mizan.Ledger.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
 
 Why it is built like this, what the alternatives were and what it costs is written down in
-[sixteen short records](docs/adr/README.md).
+[seventeen short records](docs/adr/README.md).
 
 ## What it is doing right now
 
@@ -115,7 +126,7 @@ and leads to its trace: statement by statement and from service to service, up t
 
 ![The trace of a payment that was answered after 4 ms. The news about it and the search for suspicious wallets are done after 10 ms](docs/images/trace.png)
 
-Ten alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
+Eleven alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
 is done with OpenTelemetry, so any other product can take the place of Grafana.
 
 ## How much it can take
@@ -132,21 +143,21 @@ what has changed since:
 | 300 people sign up within ten seconds | Everybody else's payments take five seconds | Everybody else's payments take 12 ms |
 
 Four processor cores did all the work: every service with its database, the broker, Grafana, and the load test itself.
-The first version was a single application. Now there are four, and one of them looks for suspicious wallets. The record
+The first version was a single application. Now there are five, and one of them looks for suspicious wallets. The record
 also says what that costs. This is what the dashboard looks like while the load goes up, until some requests are turned
 away:
 
-![The dashboard with 325 payments per second, of which 95 % take less than 61 ms. The news about them begins to wait](docs/images/dashboard.png)
+![The dashboard while the load goes up. In the last minute there were 208 payments per second, and 95 % of them took less than 85 ms. Some requests are turned away now, and the news begins to wait](docs/images/dashboard.png)
 
 ## Tests
 
 | Tests | How many | They need |
 |---|---|---|
-| Unit tests | 101 | nothing |
-| Architecture tests, which keep services and layers apart | 33 | nothing |
-| Tests of the gateway | 10 | nothing |
-| Integration tests with a real PostgreSQL and a real RabbitMQ | 131 | Docker |
-| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 53 | Docker and Java 21 |
+| Unit tests | 157 | nothing |
+| Architecture tests, which keep services and layers apart | 39 | nothing |
+| Tests of the gateway | 11 | nothing |
+| Integration tests with a real PostgreSQL and a real RabbitMQ | 191 | Docker |
+| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 63 | Docker and Java 21 |
 
 With the .NET 10 SDK, this runs the first four:
 
@@ -155,7 +166,7 @@ dotnet test
 ```
 
 [The end-to-end tests](e2e/README.md) also compare screens with approved pictures, check their accessibility, and
-cut the connection in the middle of a payment. Three more scenarios make sure that the dashboard and the alerts look for
+cut the connection in the middle of a payment. Four more scenarios make sure that the dashboard and the alerts look for
 something that is really measured. GitHub Actions runs everything on every push, and a small version of the load
 test as well.
 
@@ -165,16 +176,15 @@ The databases and the broker can stay in containers while the services run in yo
 line:
 
 ```bash
-docker compose up --wait ledger-db notifications-db risk-db broker
+docker compose up --wait ledger-db notifications-db risk-db banking-db broker
 ```
 
-Then start `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk` and `Mizan.Gateway`, each with F5 or with
-`dotnet run`. The application is on <http://localhost:8080> again.
+Then start `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk`, `Mizan.Banking`, `Mizan.TestBank` and
+`Mizan.Gateway`, each with F5 or with `dotnet run`. The application is on <http://localhost:8080> again.
 
 ## What is missing
 
 - Money is added with a click. In real life, a payment provider would report that it has arrived.
-- Money cannot be withdrawn.
 - Idempotency keys are never deleted. A nightly job should remove the old ones.
 - The access token is kept in the browser tab for an hour. An `HttpOnly` cookie would be out of reach for
   injected scripts. Until then, a strict content security policy keeps such scripts from running.

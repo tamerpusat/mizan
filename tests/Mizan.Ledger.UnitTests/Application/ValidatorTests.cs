@@ -1,6 +1,7 @@
 using FluentValidation;
 using Mizan.Ledger.Application.Auth.Register;
 using Mizan.Ledger.Application.Payments.TransferMoney;
+using Mizan.Ledger.Application.Payments.WithdrawMoney;
 using Mizan.Ledger.Application.Wallets.OpenWallet;
 using Mizan.Ledger.Domain.Wallets;
 
@@ -13,12 +14,16 @@ public sealed class ValidatorTests
     private static readonly TransferMoneyCommand ValidTransfer =
         new(Guid.NewGuid(), WalletNumber.Generate().Value, 10, "Rent", "key");
 
+    private static readonly WithdrawMoneyCommand ValidWithdrawal =
+        new(Guid.NewGuid(), 10, "TR33 0006 1005 1978 6457 8413 26", "key");
+
     [Fact]
     public void Valid_input_passes()
     {
         FailedFields(new RegisterValidator(), ValidRegistration).ShouldBeEmpty();
         FailedFields(new TransferMoneyValidator(), ValidTransfer).ShouldBeEmpty();
         FailedFields(new TransferMoneyValidator(), ValidTransfer with { Description = null }).ShouldBeEmpty();
+        FailedFields(new WithdrawMoneyValidator(), ValidWithdrawal).ShouldBeEmpty();
     }
 
     [Fact]
@@ -44,6 +49,17 @@ public sealed class ValidatorTests
         FailedFields(validator, ValidTransfer with { DestinationWalletNumber = null! }).ShouldBe(["DestinationWalletNumber"]);
         FailedFields(validator, ValidTransfer with { Description = new string('x', 141) }).ShouldBe(["Description"]);
         FailedFields(validator, ValidTransfer with { IdempotencyKey = "" }).ShouldBe(["IdempotencyKey"]);
+    }
+
+    [Fact]
+    public void Withdrawal_checks_every_field()
+    {
+        var validator = new WithdrawMoneyValidator();
+
+        FailedFields(validator, ValidWithdrawal with { Amount = 0 }).ShouldBe(["Amount"]);
+        FailedFields(validator, ValidWithdrawal with { Iban = "TR34 0006 1005 1978 6457 8413 26" }).ShouldBe(["Iban"]);
+        FailedFields(validator, ValidWithdrawal with { Iban = null! }).ShouldBe(["Iban"]);
+        FailedFields(validator, ValidWithdrawal with { IdempotencyKey = "" }).ShouldBe(["IdempotencyKey"]);
     }
 
     [Theory]

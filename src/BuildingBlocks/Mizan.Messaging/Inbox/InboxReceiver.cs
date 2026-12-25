@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Mizan.Workers;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 

@@ -8,7 +8,8 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ReverseProxy__Clusters__ledger__Destinations__ledger__Address": "http://localhost:8081",
         "ReverseProxy__Clusters__notifications__Destinations__notifications__Address": "http://localhost:8082",
-        "ReverseProxy__Clusters__risk__Destinations__risk__Address": "http://localhost:8083"
+        "ReverseProxy__Clusters__risk__Destinations__risk__Address": "http://localhost:8083",
+        "ReverseProxy__Clusters__banking__Destinations__banking__Address": "http://localhost:8084"
       }
     }
   }

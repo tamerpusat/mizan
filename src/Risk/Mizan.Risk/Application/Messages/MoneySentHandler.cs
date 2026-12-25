@@ -6,25 +6,41 @@ using Mizan.UseCases.Messaging;
 namespace Mizan.Risk.Application.Messages;
 
 /// <summary>
-/// Looks at both wallets again, whichever of them the message is about. Messages can overtake each other: the one that
-/// completes a pattern need not be the one that happened last.
+/// Looks at every wallet again that is involved, whichever of them has sent the money. Messages can overtake each other:
+/// the one that completes a pattern need not be the one that happened last.
 /// </summary>
-internal sealed class MoneyTransferredHandler(
+internal sealed class MoneySentHandler(
     IWalletRepository wallets, ICaseRepository cases, RuleBook rules, Thresholds thresholds, TimeProvider clock)
-    : IMessageHandler<MoneyTransferred>
+    : IMessageHandler<MoneyTransferred>, IMessageHandler<WithdrawalRequested>
 {
-    public async Task HandleAsync(MoneyTransferred message, MessageContext context, CancellationToken cancellationToken)
-    {
-        var activities = await wallets.RecordAsync(
-            new Transfer(
+    public Task HandleAsync(MoneyTransferred message, MessageContext context, CancellationToken cancellationToken) =>
+        LookAtAsync(
+            new Payment(
                 message.TransactionId,
                 message.Amount,
                 message.Currency,
                 Known(message.From),
                 Known(message.To),
                 context.OccurredAt),
-            thresholds.LargeAmountIn(message.Currency),
-            thresholds.AlmostLargeAmountIn(message.Currency),
+            cancellationToken);
+
+    public Task HandleAsync(WithdrawalRequested message, MessageContext context, CancellationToken cancellationToken) =>
+        LookAtAsync(
+            new Payment(
+                message.TransactionId,
+                message.Amount,
+                message.Currency,
+                Known(message.From),
+                To: null,
+                context.OccurredAt),
+            cancellationToken);
+
+    private async Task LookAtAsync(Payment payment, CancellationToken cancellationToken)
+    {
+        var activities = await wallets.RecordAsync(
+            payment,
+            thresholds.LargeAmountIn(payment.Currency),
+            thresholds.AlmostLargeAmountIn(payment.Currency),
             cancellationToken);
 
         foreach (var activity in activities)

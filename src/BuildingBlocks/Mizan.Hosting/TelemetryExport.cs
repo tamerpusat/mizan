@@ -53,7 +53,8 @@ public static class TelemetryExport
     /// health checks.
     /// </summary>
     private static bool IsWorthATrace(HttpContext context) =>
-        context.Request.Path.StartsWithSegments("/api", StringComparison.Ordinal)
+        (context.Request.Path.StartsWithSegments("/api", StringComparison.Ordinal)
+            || context.Request.Path.StartsWithSegments("/webhooks", StringComparison.Ordinal))
         && (Activity.Current is { HasRemoteParent: true }
             || !HttpMethods.IsGet(context.Request.Method)
             || Random.Shared.Next(10) == 0);

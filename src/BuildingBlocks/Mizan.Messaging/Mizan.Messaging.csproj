@@ -5,6 +5,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Mizan.Database/Mizan.Database.csproj" />
+    <ProjectReference Include="../Mizan.Workers/Mizan.Workers.csproj" />
   </ItemGroup>
 
   <ItemGroup>

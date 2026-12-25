@@ -54,6 +54,20 @@ although the scenario is in English, it also runs in Turkish: the framework look
 dictionaries of the running application, and expects what a Turkish user would see. A text that the
 application can never say is reported as a mistake in the scenario.
 
+## A bank for every scenario
+
+Money is paid out by a [test bank](../src/TestBank/Mizan.TestBank/Habit.cs), which does what real banks do on a bad day. The
+last four digits of an account tell it what that is. So scenarios about different troubles can run at the same time, against
+the same bank:
+
+```gherkin
+Scenario: The bank loses its first answer
+  Given the bank of Ayşe loses its first answer
+  When Ayşe withdraws 250.00 TRY
+  Then Ayşe is notified after a while "250.00 TRY has arrived in your bank account."
+  And Ayşe has 750.00 TRY
+```
+
 ## How it is built
 
 ```mermaid
@@ -97,8 +111,9 @@ the approved picture, the new one and the difference between them in the report.
 ## Monitoring
 
 A chart that looks for something that nobody measures stays empty, and an alert stays quiet for good. Both look as if
-everything were fine. So [monitoring.feature](src/test/resources/features/monitoring.feature) makes a payment, asks the
-running Prometheus for everything that a chart or an alert looks for, and follows the payment through all services.
+everything were fine. So [monitoring.feature](src/test/resources/features/monitoring.feature) makes a payment and a
+withdrawal, asks the running Prometheus for everything that a chart or an alert looks for, and follows both of them through
+all services.
 
 ```bash
 docker compose --profile monitoring up --build --detach

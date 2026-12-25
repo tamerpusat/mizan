@@ -86,6 +86,16 @@ groups:
           summary: "Messages that the broker had to put aside, because no service could take them: {{ $value }}"
           runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagescannotberead
 
+      # The money has left the wallet and has not arrived anywhere. A bank needs seconds for that, and not half an hour.
+      - alert: MoneyIsStuck
+        expr: max by (service_name) (mizan_payouts_oldest_seconds) > 1800
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Somebody has been waiting for {{ $value | humanizeDuration }} for money that the bank should pay out"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#moneyisstuck
+
       - alert: ConnectionsRunOut
         expr: |
           max by (service_name, service_instance_id) (db_client_connection_count{db_client_connection_state="used"})
@@ -107,6 +117,7 @@ groups:
             or absent_over_time(mizan_outbox_waiting{service_name="ledger"}[1m])
             or absent_over_time(mizan_outbox_waiting{service_name="notifications"}[1m])
             or absent_over_time(mizan_outbox_waiting{service_name="risk"}[1m])
+            or absent_over_time(mizan_outbox_waiting{service_name="banking"}[1m])
         for: 1m
         labels:
           severity: critical

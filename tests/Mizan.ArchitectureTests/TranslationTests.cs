@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentValidation;
+using Mizan.Banking.Domain.Payouts;
 using Mizan.Gateway;
 using Mizan.Ledger.Domain.Transactions;
 using Mizan.Notifications.Domain;
@@ -41,6 +42,7 @@ public sealed partial class TranslationTests
             $"error.{ServiceUnavailable.Code}",
             .. Enum.GetNames<NotificationKind>().Select(kind => $"notification.{kind}"),
             .. Enum.GetNames<Pattern>().Select(pattern => $"pattern.{pattern}"),
+            .. Enum.GetNames<RejectionReason>().Select(reason => $"reason.{reason}"),
             .. Enum.GetNames<TransactionType>().Select(type => $"transaction.{type}"),
             .. Currency.Supported.Select(currency => $"currency.{currency.Code}"),
             .. Find(KeyPattern()),

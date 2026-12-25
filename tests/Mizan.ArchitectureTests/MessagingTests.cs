@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
 using Mizan.Ledger.Application.Messages;
 using Mizan.Ledger.Domain.Transactions;
@@ -18,6 +19,9 @@ public sealed class MessagingTests
 {
     private const string DeadLetters = "dead-letters";
 
+    /// <summary>What comes from outside, over HTTP. The broker never sees it.</summary>
+    private const string FromTheBank = "bank.";
+
     private static readonly Definitions Broker = JsonSerializer.Deserialize<Definitions>(
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ops", "definitions.json")), JsonSerializerOptions.Web)!;
 
@@ -25,8 +29,8 @@ public sealed class MessagingTests
     private static readonly IReadOnlyList<Service> Services =
     [
         .. from application in Assemblies.Applications
-           let understood = application.SelectMany(NamesOfHandledMessages).ToHashSet()
-           let sent = application.SelectMany(NamesOfMessages).Except(understood).ToHashSet()
+           let understood = application.SelectMany(NamesOfHandledMessages).Where(TakesTheBroker).ToHashSet()
+           let sent = application.SelectMany(NamesOfMessages).Where(TakesTheBroker).Except(understood).ToHashSet()
            where understood.Count + sent.Count > 0
            select new Service(Assemblies.NameOf(application).ToLowerInvariant(), understood, sent),
     ];
@@ -52,6 +56,22 @@ public sealed class MessagingTests
         Services.SelectMany(service => service.Sent)
             .Except(Broker.Bindings.Select(binding => binding.RoutingKey))
             .ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Whoever breaks into one service should not be able to give orders in the name of another one. The bank may say that
+    /// a withdrawal has failed, but that is nothing that the service for risks could know.
+    /// </summary>
+    [Fact]
+    public void Every_service_may_send_exactly_what_it_has_to_say()
+    {
+        var everything = Services.SelectMany(service => service.Sent).ToHashSet();
+
+        foreach (var service in Services)
+        {
+            everything.Where(message => MaySend(service.Name, message))
+                .ShouldBe(service.Sent, ignoreOrder: true, service.Name);
+        }
     }
 
     /// <summary>The first two parts of the name say where the broker takes it, so a typing mistake there would lead nowhere.</summary>
@@ -80,6 +100,18 @@ public sealed class MessagingTests
             ignoreOrder: true);
     }
 
+    private static bool TakesTheBroker(string message) => !message.StartsWith(FromTheBank, StringComparison.Ordinal);
+
+    /// <summary>The broker first looks at the exchange, and then at the name, if there is a rule for that.</summary>
+    private static bool MaySend(string service, string message)
+    {
+        var exchange = string.Join('.', message.Split('.')[..2]);
+        return Regex.IsMatch(exchange, Broker.Permissions.Single(permission => permission.User == service).Write)
+            && Broker.TopicPermissions
+                .Where(permission => permission.User == service && permission.Exchange == exchange)
+                .All(permission => Regex.IsMatch(message, permission.Write));
+    }
+
     private static IEnumerable<string> NamesOfMessages(Assembly assembly) => assembly.GetTypes()
         .Select(type => type.GetCustomAttribute<MessageNameAttribute>()?.Name)
         .OfType<string>();
@@ -89,7 +121,15 @@ public sealed class MessagingTests
 
     private sealed record Service(string Name, IReadOnlySet<string> Understood, IReadOnlySet<string> Sent);
 
-    private sealed record Definitions(IReadOnlyList<Queue> Queues, IReadOnlyList<Binding> Bindings);
+    private sealed record Definitions(
+        IReadOnlyList<Queue> Queues,
+        IReadOnlyList<Binding> Bindings,
+        IReadOnlyList<Permission> Permissions,
+        [property: JsonPropertyName("topic_permissions")] IReadOnlyList<TopicPermission> TopicPermissions);
+
+    private sealed record Permission(string User, string Write);
+
+    private sealed record TopicPermission(string User, string Exchange, string Write);
 
     private sealed record Queue(string Name);
 

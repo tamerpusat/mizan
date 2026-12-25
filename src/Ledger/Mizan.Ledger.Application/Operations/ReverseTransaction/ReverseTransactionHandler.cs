@@ -28,14 +28,14 @@ internal sealed class ReverseTransactionHandler(
         var affected = await wallets.GetForUpdateAsync(
             [.. original.Entries.Select(entry => entry.AccountId)], cancellationToken);
 
-        if (await ledger.IsReversedAsync(original.Id, cancellationToken))
+        if (await ledger.FindFollowUpAsync(original.Id, cancellationToken) == TransactionType.Reversal)
         {
             return LedgerErrors.AlreadyReversed;
         }
 
-        var settlement = await ledger.GetSettlementAccountAsync(original.Amount.Currency, cancellationToken);
+        var accounts = await ledger.GetHouseAccountsAsync(original.Amount.Currency, cancellationToken);
         var posted = LedgerTransaction.Reverse(
-            original, [settlement, .. affected], command.Reason, currentUser.Id, clock.GetUtcNow());
+            original, [accounts.Settlement, .. affected], command.Reason, currentUser.Id, clock.GetUtcNow());
         if (posted.IsFailure)
         {
             return posted.Error;

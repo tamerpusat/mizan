@@ -18,7 +18,7 @@ internal sealed class LedgerRepository(DbSession session, EventPublisher events)
                 Currency = transaction.Amount.Currency.Code,
                 transaction.Description,
                 transaction.InitiatedBy,
-                transaction.ReversalOf,
+                transaction.FollowUpOf,
                 transaction.PostedAt,
             });
 
@@ -57,13 +57,18 @@ internal sealed class LedgerRepository(DbSession session, EventPublisher events)
             Money.Of(row.Amount, currency),
             row.Description,
             row.InitiatedBy,
-            row.ReversalOf,
+            row.FollowUpOf,
             row.PostedAt,
             [.. entries.Select(entry => entry.ToEntry(currency))]);
     }
 
-    public Task<bool> IsReversedAsync(Guid transactionId, CancellationToken cancellationToken) =>
-        session.QuerySingleAsync<bool>(Sql.Ledger.IsReversed, new { Id = transactionId }, cancellationToken);
+    public async Task<TransactionType?> FindFollowUpAsync(Guid transactionId, CancellationToken cancellationToken)
+    {
+        var type = await session.QuerySingleOrDefaultAsync<string>(
+            Sql.Ledger.FindFollowUp, new { Id = transactionId }, cancellationToken);
+
+        return type is null ? null : Enum.Parse<TransactionType>(type);
+    }
 
     public async Task<Money> GetSentSinceAsync(
         Guid walletId, Currency currency, DateTimeOffset since, CancellationToken cancellationToken)
@@ -74,14 +79,16 @@ internal sealed class LedgerRepository(DbSession session, EventPublisher events)
         return Money.Of(amount, currency);
     }
 
-    public async Task<SettlementAccount> GetSettlementAccountAsync(
-        Currency currency, CancellationToken cancellationToken)
+    public async Task<HouseAccounts> GetHouseAccountsAsync(Currency currency, CancellationToken cancellationToken)
     {
-        var id = await session.QuerySingleAsync<Guid>(
-            Sql.Ledger.GetSettlementAccountId, new { Currency = currency.Code }, cancellationToken);
+        var ids = await session.QuerySingleAsync<HouseAccountsRow>(
+            Sql.Ledger.GetHouseAccounts, new { Currency = currency.Code }, cancellationToken);
 
-        return new SettlementAccount(id, currency);
+        return new HouseAccounts(
+            new SettlementAccount(ids.SettlementId, currency), new InTransitAccount(ids.InTransitId, currency));
     }
+
+    private sealed record HouseAccountsRow(Guid SettlementId, Guid InTransitId);
 
     private sealed record TransactionRow(
         Guid Id,
@@ -90,7 +97,7 @@ internal sealed class LedgerRepository(DbSession session, EventPublisher events)
         string Currency,
         string? Description,
         Guid InitiatedBy,
-        Guid? ReversalOf,
+        Guid? FollowUpOf,
         DateTimeOffset PostedAt);
 
     private sealed record EntryRow(Guid AccountId, decimal Amount, decimal? BalanceAfter)

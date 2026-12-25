@@ -32,7 +32,7 @@ Feature: Payments
       Given Ayşe has added 60,000.00 TRY
       And Ayşe has sent 49,999.99 TRY to Barış for "Car"
       When Ayşe sends 0.02 TRY to Barış for "One cent too many"
-      Then Ayşe is told "This would exceed what you can send within 24 hours."
+      Then Ayşe is told "This would exceed your limit for 24 hours."
       And Ayşe has 11,000.01 TRY
 
     Scenario: A typing mistake in the wallet number

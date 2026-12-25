@@ -41,6 +41,14 @@ export const columns = (...names) =>
 export const amountCell = (value, attributes) =>
   h('td', { class: value < 0 ? 'number is-negative' : 'number', ...attributes }, formatChange(value));
 
+/** What the bank has made of a withdrawal so far. */
+export function withdrawalProgress({ followUp }) {
+  let text = t('withdrawal.pending');
+  if (followUp === 'Payout') text = t('withdrawal.arrived');
+  if (followUp === 'Return') text = t('withdrawal.returned');
+  return h('span', { class: 'hint', 'data-testid': 'withdrawal-progress' }, text);
+}
+
 export const stamp = (isBalanced) =>
   h('strong', { class: isBalanced ? 'stamp' : 'stamp is-alarm', 'data-testid': 'stamp' },
     isBalanced ? t('stamp.balanced') : t('stamp.outOfBalance'));

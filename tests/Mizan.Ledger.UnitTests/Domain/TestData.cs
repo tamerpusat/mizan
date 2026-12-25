@@ -11,7 +11,12 @@ internal static class TestData
 
     public static Money Lira(decimal amount) => Money.Of(amount, Currency.Try);
 
+    /// <summary>The example from the registry of all IBAN formats.</summary>
+    public static readonly Iban BankAccount = Iban.Parse("TR330006100519786457841326").Value;
+
     public static SettlementAccount Settlement(Currency? currency = null) => new(Guid.NewGuid(), currency ?? Currency.Try);
+
+    public static HouseAccounts House() => new(Settlement(), new InTransitAccount(Guid.NewGuid(), Currency.Try));
 
     public static Wallet WalletWith(
         decimal balance,
@@ -43,4 +48,9 @@ internal static class TestData
             description: null,
             Actor,
             Now);
+
+    public static Result<LedgerTransaction> Withdraw(
+        Wallet wallet, HouseAccounts house, decimal amount, decimal alreadySent = 0) =>
+        LedgerTransaction.Withdraw(
+            wallet, house.InTransit, BankAccount, Lira(amount), Lira(alreadySent), Actor, Now);
 }

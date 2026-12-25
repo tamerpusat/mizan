@@ -3,8 +3,8 @@
 [![CI](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml/badge.svg)](https://github.com/tamerpusat/mizan/actions/workflows/ci.yml) [English](README.md)
 
 Mizan, defterini bir banka gibi tutan dijital bir cüzdan. Kullanıcılar farklı para birimlerinde cüzdan açıyor,
-para yüklüyor ve birbirine para gönderiyor. Her ödeme deftere iki kez yazılıyor: bir kez gönderen, bir kez alıcı
-için. Yazılanı sonradan kimse değiştiremiyor.
+para yüklüyor, birbirine para gönderiyor ve parasını banka hesabına çekiyor. Her ödeme deftere iki kez yazılıyor: bir kez
+gönderen, bir kez alıcı için. Yazılanı sonradan kimse değiştiremiyor.
 
 Adını muhasebedeki mizandan alıyor: hiçbir paranın kaybolmadığını gösteren hesaptan.
 
@@ -25,6 +25,9 @@ docker compose up --build
 var, yani birinden diğerine para gönderebilirsiniz. Arayüz Türkçe açılıyor, üstteki düğmeyle İngilizceye
 geçiyor.
 
+- Para çekerken *Örnek hesabı kullan* bağlantısı, deneme bankasındaki bir hesabı yazıyor. Numara `01` yerine `02` ile
+  biterse hesap kapalı oluyor: `TR18 0099 9000 0000 0000 0000 02`. [Diğer numaralarda](src/TestBank/Mizan.TestBank/Habit.cs)
+  bankanın yanıtı kayboluyor ya da banka aynı şeyi iki kez söylüyor.
 - Yönetim ekranı için `operator@mizan.local` adresi ve `operator-password` parolasıyla giriş yapın.
 - API belgeleri: <http://localhost:8080/docs>
 
@@ -40,6 +43,8 @@ geçiyor.
 | Uygulama, alıcıya haber veremeden çöker | Haber ödemeyle birlikte kaydediliyor ve yerine ulaşana kadar iletiliyor. İki kez gelirse alan servis bunu fark ediyor | [`OutboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/OutboxTests.cs), [`InboxTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/InboxTests.cs) |
 | Bir servis, veritabanı ya da mesaj kuyruğu devre dışı kalır | Ödemeler devam ediyor, diğerlerinin kaçırdığı her şey onları bekliyor | [`DeliveryTests`](tests/Mizan.BuildingBlocks.Tests/Messaging/DeliveryTests.cs), [`payments.feature`](e2e/src/test/resources/features/payments.feature) |
 | Bir servis bir mesajı değiştirir, diğeri artık okuyamaz | Her servis neye ihtiyacı olduğunu yazıyor, diğerleri de gerçekten gönderdikleriyle karşılaştırıyor | [`ContractTests`](tests/Mizan.Ledger.IntegrationTests/Api/ContractTests.cs), [`contracts`](contracts) |
+| Banka parayı öder ama yanıtı kaybolur | Kimse bunu "ödenmedi" saymıyor. Paraya ne olduğu kesinleşene kadar bankaya aynı referansla yeniden soruluyor | [`PayoutTests`](tests/Mizan.Banking.Tests/Payouts/PayoutTests.cs), [`withdrawals.feature`](e2e/src/test/resources/features/withdrawals.feature) |
+| Biri kendini banka gibi gösterir | Banka gönderdiği her bildirimi saatiyle birlikte imzalıyor | [`WebhookSignatureTests`](tests/Mizan.Banking.Tests/Infrastructure/WebhookSignatureTests.cs), [`ReportTests`](tests/Mizan.Banking.Tests/Payouts/ReportTests.cs) |
 | Biri, çalıntı paranın izini kaybettirmek için bir cüzdan kullanır | Bir servis her ödemede şüpheli kalıplar arıyor. Acil durumda cüzdan hemen donduruluyor, kararı bir operatör veriyor | [`FindingCasesTests`](tests/Mizan.Risk.Tests/Cases/FindingCasesTests.cs), [`risk.feature`](e2e/src/test/resources/features/risk.feature) |
 | Herkes aynı anda ödeme yapar ve kimse yanıt alamaz | Uygulama yalnızca kısa sürede bitirebileceği kadar işi alıyor, diğerlerine hemen "bir saniye sonra yeniden dene" diyor | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [yük testi](load/README.md) |
 
@@ -59,9 +64,13 @@ flowchart LR
     Gateway --> Ledger --> ledgerdb[(PostgreSQL)]
     Gateway --> Notifications --> notificationsdb[(PostgreSQL)]
     Gateway --> Risk --> riskdb[(PostgreSQL)]
-    Ledger -. "para gönderildi" .-> RabbitMQ -.-> Notifications
-    RabbitMQ -.-> Risk
-    Risk -. "bu cüzdanı dondur" .-> RabbitMQ -.-> Ledger
+    Gateway --> Banking --> bankingdb[(PostgreSQL)]
+    Ledger -. "neler oldu" .-> RabbitMQ
+    RabbitMQ -.-> Notifications & Risk & Banking
+    Risk -. "bu cüzdanı dondur" .-> RabbitMQ
+    Banking -. "bu para ödendi" .-> RabbitMQ
+    RabbitMQ -.-> Ledger
+    Banking <--> Bank[Banka]
 ```
 
 | Klasör | İçinde ne var? |
@@ -70,6 +79,8 @@ flowchart LR
 | [`Ledger`](src/Ledger) | Defteri tutan servis: müşteriler, cüzdanlar, ödemeler |
 | [`Notifications`](src/Notifications) | Müşterilere paralarına ne olduğunu haber veren servis |
 | [`Risk`](src/Risk) | Şüpheli cüzdanları arayan servis |
+| [`Banking`](src/Banking) | Çekilen parayı bankaya ödeten ve sonucunu öğrenen servis |
+| [`TestBank`](src/TestBank) | Geliştirme ve testler için bir banka. Yanıtını kaybedebiliyor, aynı şeyi iki kez söyleyebiliyor, ödemeyi reddedebiliyor. Ürünün parçası değil |
 | [`BuildingBlocks`](src/BuildingBlocks) | Her servisin ihtiyaç duyduğu ve iki kez yazılmaması gereken her şey: kullanım senaryolarını saran pipeline, transaction yönetimi, migration'lar, mesajlaşma, token'lar, ölçümler |
 
 Ledger katmanlardan oluşuyor, her katman ayrı bir proje. Oklar "şuna bağımlı" anlamına geliyor. Para kuralları bütün
@@ -102,7 +113,7 @@ Bu yüzden bir handler'da yalnızca kendi işi var. Koda
 bir fikir.
 
 Neden böyle yapıldığı, başka hangi yolların olduğu ve seçilen yolun bedeli
-[on altı kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
+[on yedi kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
 
 ## Şu anda ne yapıyor?
 
@@ -116,7 +127,7 @@ reddedildiğini ve haberlerin ne kadar geciktiğini gösteriyor. *How long a pay
 
 ![4 ms içinde yanıtlanan bir ödemenin izi. Alıcısına giden haber ve şüphe taraması 10 ms sonunda bitiyor](docs/images/trace.png)
 
-On alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
+On bir alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
 bölümü var. Ölçümler OpenTelemetry ile yapılıyor, yani Grafana'nın yerine başka herhangi bir ürün de geçebilir.
 
 ## Ne kadar yük kaldırıyor?
@@ -133,20 +144,20 @@ tek tek kontrol ediyor. İlk sürüm bu testten sağ çıkamadı. Neyin yanlış
 | On saniyede 300 kişi kaydolursa | Diğerlerinin ödemeleri beş saniye sürüyor | Diğerlerinin ödemeleri 12 ms sürüyor |
 
 Bütün iş dört işlemci çekirdeğine düştü: servislerin hepsi, veritabanları, RabbitMQ, Grafana ve yük testinin kendisi.
-İlk sürüm tek bir uygulamaydı. Şimdi dört uygulama var ve biri şüpheli cüzdanları arıyor. Bunun neye mal olduğu da aynı
+İlk sürüm tek bir uygulamaydı. Şimdi beş uygulama var ve biri şüpheli cüzdanları arıyor. Bunun neye mal olduğu da aynı
 kayıtta yazılı. Yük, bazı istekler geri çevrilene kadar artarken pano böyle görünüyor:
 
-![Saniyede 325 ödemede pano: ödemelerin %95'i 61 ms'den kısa sürüyor, bildirimler sıraya girmeye başlıyor](docs/images/dashboard.png)
+![Yük artarken pano: son bir dakikada saniyede 208 ödeme yapıldı, %95'i 85 ms'den kısa sürdü. Bazı istekler artık geri çevriliyor, bildirimler sıraya girmeye başlıyor](docs/images/dashboard.png)
 
 ## Testler
 
 | Testler | Sayısı | Gerekenler |
 |---|---|---|
-| Birim testleri | 101 | hiçbir şey |
-| Servisleri ve katmanları birbirinden ayrı tutan mimari testleri | 33 | hiçbir şey |
-| Gateway testleri | 10 | hiçbir şey |
-| Gerçek PostgreSQL ve RabbitMQ ile entegrasyon testleri | 131 | Docker |
-| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 53 | Docker ve Java 21 |
+| Birim testleri | 157 | hiçbir şey |
+| Servisleri ve katmanları birbirinden ayrı tutan mimari testleri | 39 | hiçbir şey |
+| Gateway testleri | 11 | hiçbir şey |
+| Gerçek PostgreSQL ve RabbitMQ ile entegrasyon testleri | 191 | Docker |
+| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 63 | Docker ve Java 21 |
 
 İlk dördünü .NET 10 SDK ile şu komut çalıştırıyor:
 
@@ -155,7 +166,7 @@ dotnet test
 ```
 
 [Uçtan uca testler](e2e/README.md) (belgesi İngilizce) ekranları onaylanmış resimlerle karşılaştırıyor,
-erişilebilirliği denetliyor ve ödemenin tam ortasında bağlantıyı koparıyor. Üç senaryo da panonun ve alarmların gerçekten
+erişilebilirliği denetliyor ve ödemenin tam ortasında bağlantıyı koparıyor. Dört senaryo da panonun ve alarmların gerçekten
 ölçülen bir şeye baktığını kontrol ediyor. GitHub Actions her push'ta hepsini çalıştırıyor, yük testinin küçük bir
 sürümünü de.
 
@@ -165,16 +176,15 @@ Veritabanları ve RabbitMQ konteynerlerde kalırken servisleri editörünüzde �
 durdurabilirsiniz:
 
 ```bash
-docker compose up --wait ledger-db notifications-db risk-db broker
+docker compose up --wait ledger-db notifications-db risk-db banking-db broker
 ```
 
-Ardından `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk` ve `Mizan.Gateway` projelerini F5 ile ya da `dotnet run`
-komutuyla başlatın. Uygulama yine <http://localhost:8080> adresinde.
+Ardından `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk`, `Mizan.Banking`, `Mizan.TestBank` ve `Mizan.Gateway`
+projelerini F5 ile ya da `dotnet run` komutuyla başlatın. Uygulama yine <http://localhost:8080> adresinde.
 
 ## Eksikler
 
 - Para bir tıkla yükleniyor. Gerçekte paranın geldiğini bir ödeme kuruluşu bildirirdi.
-- Para çekilemiyor.
 - Idempotency anahtarları hiç silinmiyor. Eskilerini gece çalışan bir iş temizlemeli.
 - Erişim token'ı bir saat boyunca tarayıcı sekmesinde duruyor. `HttpOnly` bir çerez, sayfaya sızan betiklerin
   erişemeyeceği bir yer olurdu. O güne kadar sıkı bir Content Security Policy böyle betiklerin çalışmasını

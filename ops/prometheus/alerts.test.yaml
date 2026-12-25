@@ -53,6 +53,11 @@ tests:
         values: 0x80
       - series: mizan_outbox_waiting{service_name="risk"}
         values: 0x80
+      - series: mizan_outbox_waiting{service_name="banking"}
+        values: 0x80
+      # A bank can take a few minutes, too. As if every sample were a minute, so that the test does not get long.
+      - series: mizan_payouts_oldest_seconds{service_name="banking"}
+        values: 0+60x28 0x52
       - series: db_client_connection_count{service_name="ledger", service_instance_id="a", db_client_connection_state="used"}
         values: 85x80
       - series: db_client_connection_count{service_name="ledger", service_instance_id="a", db_client_connection_state="idle"}
@@ -70,6 +75,7 @@ tests:
       - { eval_time: 6m, alertname: MessagesAreNotHandled }
       - { eval_time: 10m, alertname: MessagesWereGivenUp }
       - { eval_time: 10m, alertname: MessagesCannotBeRead }
+      - { eval_time: 7m, alertname: MoneyIsStuck }
       - { eval_time: 10m, alertname: ConnectionsRunOut }
       - { eval_time: 10m, alertname: ServiceIsSilent }
 
@@ -83,6 +89,8 @@ tests:
       - series: mizan_outbox_waiting{service_name="notifications"}
         values: 0x80
       - series: mizan_outbox_waiting{service_name="risk"}
+        values: 0x80
+      - series: mizan_outbox_waiting{service_name="banking"}
         values: 0x80
       - series: mizan_outbox_oldest_seconds{service_name="ledger"}
         values: 0x80
@@ -219,6 +227,24 @@ tests:
               summary: "Messages that the broker had to put aside, because no service could take them: 3"
               runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#messagescannotberead
 
+  - name: The bank has taken an order and says nothing any more
+    interval: 15s
+    input_series:
+      - series: mizan_payouts_oldest_seconds{service_name="banking", service_instance_id="a"}
+        values: 1700+15x20
+      - series: mizan_payouts_oldest_seconds{service_name="banking", service_instance_id="b"}
+        values: 1700+15x20
+    alert_rule_test:
+      # Half an hour is over, but not for long.
+      - { eval_time: 2m30s, alertname: MoneyIsStuck }
+      - eval_time: 3m
+        alertname: MoneyIsStuck
+        exp_alerts:
+          - exp_labels: { severity: critical, service_name: banking }
+            exp_annotations:
+              summary: "Somebody has been waiting for 31m 20s for money that the bank should pay out"
+              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#moneyisstuck
+
   - name: One of three instances has used up its connections
     interval: 15s
     input_series:
@@ -252,6 +278,8 @@ tests:
         values: 0x24
       - series: mizan_outbox_waiting{service_name="risk"}
         values: 0x24
+      - series: mizan_outbox_waiting{service_name="banking"}
+        values: 0x24
       - series: dotnet_process_cpu_time_seconds_total{service_name="gateway"}
         values: 0+1x40
     alert_rule_test:
@@ -272,5 +300,7 @@ tests:
             exp_annotations: { summary: "No instance of the service notifications reports anything", runbook_url: *silent }
           - exp_labels: { severity: critical, service_name: risk }
             exp_annotations: { summary: "No instance of the service risk reports anything", runbook_url: *silent }
+          - exp_labels: { severity: critical, service_name: banking }
+            exp_annotations: { summary: "No instance of the service banking reports anything", runbook_url: *silent }
           - exp_labels: { severity: critical, service_name: gateway }
             exp_annotations: { summary: "No instance of the service gateway reports anything", runbook_url: *silent }

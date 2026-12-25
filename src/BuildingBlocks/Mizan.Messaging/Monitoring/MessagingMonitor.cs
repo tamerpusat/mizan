@@ -1,34 +1,19 @@
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Mizan.Database;
 using Mizan.UseCases.Diagnostics;
+using Mizan.Workers;
 
 namespace Mizan.Messaging.Monitoring;
 
-/// <summary>
-/// Counts what is waiting. The workers cannot do that themselves: one that has stopped would report nothing at all,
-/// and that is exactly when somebody should be told.
-/// </summary>
-internal sealed partial class MessagingMonitor : BackgroundService
+/// <summary>Counts the messages that are waiting.</summary>
+internal sealed class MessagingMonitor : PeriodicReading<Backlog>
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
-
-    private readonly IServiceScopeFactory _scopes;
-    private readonly TimeProvider _clock;
-    private readonly ILogger<MessagingMonitor> _logger;
-
-    /// <summary>Null while it is unknown. No figure is better than one that is out of date.</summary>
-    private volatile Backlog? _latest;
-
     public MessagingMonitor(
         IServiceScopeFactory scopes, IMeterFactory meters, TimeProvider clock, ILogger<MessagingMonitor> logger)
+        : base(scopes, clock, logger)
     {
-        _scopes = scopes;
-        _clock = clock;
-        _logger = logger;
-
         var meter = meters.Create(Telemetry.Name);
         meter.CreateObservableGauge(
             "mizan.outbox.waiting",
@@ -57,34 +42,7 @@ internal sealed partial class MessagingMonitor : BackgroundService
             description: "Messages that failed too often and wait for a person.");
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval, _clock);
-        do
-        {
-            try
-            {
-                await using var scope = _scopes.CreateAsyncScope();
-                _latest = await scope.ServiceProvider.GetRequiredService<DbSession>()
-                    .QuerySingleAsync<Backlog>(Sql.Monitoring.GetBacklog, new { }, stoppingToken);
-            }
-#pragma warning disable CA1031 // A database that is briefly unreachable must not end the monitor for good.
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-#pragma warning restore CA1031
-            {
-                _latest = null;
-                LogFailed(exception);
-            }
-        }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
-    }
-
-    private double AgeOf(DateTimeOffset? occurredAt) => (_clock.GetUtcNow() - occurredAt)?.TotalSeconds ?? 0;
-
-    private IEnumerable<Measurement<T>> Report<T>(Func<Backlog, T> figure)
-        where T : struct =>
-        _latest is { } backlog ? [new Measurement<T>(figure(backlog))] : [];
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The messages that are waiting could not be counted")]
-    private partial void LogFailed(Exception exception);
+    protected override Task<Backlog> ReadAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        services.GetRequiredService<DbSession>()
+            .QuerySingleAsync<Backlog>(Sql.Monitoring.GetBacklog, new { }, cancellationToken);
 }

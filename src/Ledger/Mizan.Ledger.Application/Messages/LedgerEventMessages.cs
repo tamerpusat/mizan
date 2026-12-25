@@ -24,6 +24,23 @@ public sealed record TransactionReversedMessage(
     WalletInMessage From,
     WalletInMessage? To);
 
+/// <param name="TransactionId">Identifies the withdrawal, also in what follows.</param>
+/// <param name="From">The wallet that the money has left. The account at the bank has to belong to the same person.</param>
+/// <param name="Iban">Where the money has to go. The ledger itself only keeps enough of it to recognise it.</param>
+[MessageName("ledger.events.withdrawal-requested.v1")]
+public sealed record WithdrawalRequestedMessage(
+    Guid TransactionId, decimal Amount, string Currency, WalletInMessage From, string Iban);
+
+[MessageName("ledger.events.withdrawal-completed.v1")]
+public sealed record WithdrawalCompletedMessage(
+    Guid TransactionId, decimal Amount, string Currency, WalletInMessage From);
+
+/// <param name="From">The wallet that the money has left, and is back in.</param>
+/// <param name="Reason">Why the bank could not pay it out, in one word such as "AccountClosed".</param>
+[MessageName("ledger.events.withdrawal-returned.v1")]
+public sealed record WithdrawalReturnedMessage(
+    Guid TransactionId, decimal Amount, string Currency, WalletInMessage From, string Reason);
+
 [MessageName("ledger.events.wallet-frozen.v1")]
 public sealed record WalletFrozenMessage(WalletInMessage Wallet, string Currency);
 

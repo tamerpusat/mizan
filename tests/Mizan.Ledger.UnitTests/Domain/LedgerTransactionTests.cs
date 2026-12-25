@@ -137,7 +137,7 @@ public sealed class LedgerTransactionTests
         source.Balance.ShouldBe(Lira(100));
         destination.Balance.ShouldBe(Lira(0));
         reversal.Type.ShouldBe(TransactionType.Reversal);
-        reversal.ReversalOf.ShouldBe(original.Id);
+        reversal.FollowUpOf.ShouldBe(original.Id);
     }
 
     [Fact]
@@ -181,6 +181,96 @@ public sealed class LedgerTransactionTests
     }
 
     [Fact]
+    public void Withdrawal_leaves_the_wallet_at_once_and_is_on_its_way()
+    {
+        var house = House();
+        var wallet = WalletWith(500);
+
+        var withdrawal = Withdraw(wallet, house, 120).Value;
+
+        wallet.Balance.ShouldBe(Lira(380));
+        withdrawal.Entries.ShouldBe(
+        [
+            new LedgerEntry(wallet.Id, Lira(-120), Lira(380)),
+            new LedgerEntry(house.InTransit.Id, Lira(120), BalanceAfter: null),
+        ]);
+    }
+
+    [Fact]
+    public void Withdrawal_only_keeps_what_the_customer_needs_to_recognise_the_account() =>
+        Withdraw(WalletWith(500), House(), 120).Value.Description.ShouldBe("TR33 … 1326");
+
+    [Fact]
+    public void Withdrawal_follows_the_same_rules_as_any_other_payment()
+    {
+        Withdraw(WalletWith(100), House(), 100.01m).Error.ShouldBe(WalletErrors.InsufficientFunds);
+        Withdraw(WalletWith(100, status: WalletStatus.Frozen), House(), 10).Error.ShouldBe(WalletErrors.Frozen);
+        Withdraw(WalletWith(1_000, dailyLimit: 1_000), House(), 400, alreadySent: 600).IsSuccess.ShouldBeTrue();
+        Withdraw(WalletWith(1_000, dailyLimit: 1_000), House(), 400.01m, alreadySent: 600)
+            .Error.Code.ShouldBe("Transfer.DailyLimitExceeded");
+    }
+
+    [Fact]
+    public void Money_that_the_bank_has_paid_out_has_left_the_house()
+    {
+        var house = House();
+        var wallet = WalletWith(500);
+        var withdrawal = Withdraw(wallet, house, 120).Value;
+
+        var payout = LedgerTransaction.PayOut(withdrawal, wallet, house, Now);
+
+        wallet.Balance.ShouldBe(Lira(380));
+        payout.FollowUpOf.ShouldBe(withdrawal.Id);
+        payout.Entries.ShouldBe(
+        [
+            new LedgerEntry(house.InTransit.Id, Lira(-120), BalanceAfter: null),
+            new LedgerEntry(house.Settlement.Id, Lira(120), BalanceAfter: null),
+        ]);
+    }
+
+    /// <summary>It belongs to the customer, whatever else is wrong with the wallet.</summary>
+    [Fact]
+    public void Money_that_the_bank_cannot_pay_out_comes_back_even_to_a_frozen_wallet()
+    {
+        var house = House();
+        var wallet = WalletWith(500);
+        var withdrawal = Withdraw(wallet, house, 120).Value;
+        wallet.Freeze(Now);
+
+        var returned = LedgerTransaction.Return(withdrawal, wallet, house, "AccountClosed", Now);
+
+        wallet.Balance.ShouldBe(Lira(500));
+        returned.FollowUpOf.ShouldBe(withdrawal.Id);
+        returned.Description.ShouldBe(withdrawal.Description);
+    }
+
+    [Fact]
+    public void Nothing_but_a_withdrawal_can_be_paid_out()
+    {
+        var (source, destination) = (WalletWith(100), WalletWith(0));
+        var transfer = Transfer(source, destination, 60).Value;
+
+        Should.Throw<InvalidOperationException>(() => LedgerTransaction.PayOut(transfer, source, House(), Now));
+    }
+
+    /// <summary>The bank may be paying at this very moment.</summary>
+    [Fact]
+    public void Whatever_belongs_to_a_withdrawal_cannot_be_reversed()
+    {
+        var house = House();
+        var wallet = WalletWith(500);
+        var withdrawal = Withdraw(wallet, house, 120).Value;
+        var payout = LedgerTransaction.PayOut(withdrawal, wallet, house, Now);
+        var returned = LedgerTransaction.Return(withdrawal, wallet, house, "AccountClosed", Now);
+
+        foreach (var transaction in new[] { withdrawal, payout, returned })
+        {
+            LedgerTransaction.Reverse(transaction, [house.Settlement, house.InTransit, wallet], "Mistake", Actor, Now)
+                .Error.ShouldBe(LedgerErrors.CannotReverseWithdrawal, transaction.Type.ToString());
+        }
+    }
+
+    [Fact]
     public void A_stored_transaction_that_does_not_balance_cannot_be_loaded()
     {
         LedgerEntry[] entries =
@@ -204,9 +294,10 @@ public sealed class LedgerTransactionTests
     public void Money_is_never_created_or_lost(int seed)
     {
         var random = new Random(seed);
-        var settlement = Settlement();
+        var house = House();
         var wallets = Enumerable.Range(0, 6).Select(_ => WalletWith(0, dailyLimit: 1_000_000)).ToList();
         var ledger = new List<LedgerTransaction>();
+        var onTheirWay = new List<(LedgerTransaction Withdrawal, Wallet From)>();
         var refused = 0;
 
         for (var i = 0; i < 5_000; i++)
@@ -215,18 +306,24 @@ public sealed class LedgerTransactionTests
             var other = wallets[random.Next(wallets.Count)];
             var amount = random.Next(1, 100_000) / 100m;
 
-            var result = random.Next(10) switch
+            var result = random.Next(20) switch
             {
-                < 3 => LedgerTransaction.Deposit(settlement, wallet, Lira(amount), Actor, Now),
-                < 9 => Transfer(wallet, other, amount),
+                < 6 => LedgerTransaction.Deposit(house.Settlement, wallet, Lira(amount), Actor, Now),
+                < 14 => Transfer(wallet, other, amount),
+                < 16 => Withdraw(wallet, house, amount),
+                < 18 when onTheirWay.Count > 0 => Finish(random.Next(onTheirWay.Count), isPaidOut: random.Next(2) == 0),
                 _ when ledger.Count > 0 => LedgerTransaction.Reverse(
-                    ledger[random.Next(ledger.Count)], [settlement, .. wallets], "Random", Actor, Now),
+                    ledger[random.Next(ledger.Count)], [house.Settlement, .. wallets], "Random", Actor, Now),
                 _ => LedgerErrors.TransactionNotFound,
             };
 
             if (result.IsSuccess)
             {
                 ledger.Add(result.Value);
+                if (result.Value.Type == TransactionType.Withdrawal)
+                {
+                    onTheirWay.Add((result.Value, wallet));
+                }
             }
             else
             {
@@ -238,14 +335,27 @@ public sealed class LedgerTransactionTests
 
         // Both outcomes have to occur often, otherwise the test proves nothing.
         ledger.Count.ShouldBeGreaterThan(1_000);
-        refused.ShouldBeGreaterThan(500);
+        refused.ShouldBeGreaterThan(300);
 
         entries.Sum(entry => entry.Amount.Amount).ShouldBe(0);
+        onTheirWay.Count.ShouldBeGreaterThan(0);
+        SumOf(house.InTransit).ShouldBe(onTheirWay.Sum(item => item.Withdrawal.Amount.Amount));
         foreach (var wallet in wallets)
         {
             wallet.Balance.Amount.ShouldBeGreaterThanOrEqualTo(0);
-            wallet.Balance.Amount.ShouldBe(
-                entries.Where(entry => entry.AccountId == wallet.Id).Sum(entry => entry.Amount.Amount));
+            wallet.Balance.Amount.ShouldBe(SumOf(wallet));
+        }
+
+        decimal SumOf(LedgerAccount account) =>
+            entries.Where(entry => entry.AccountId == account.Id).Sum(entry => entry.Amount.Amount);
+
+        LedgerTransaction Finish(int index, bool isPaidOut)
+        {
+            var (withdrawal, from) = onTheirWay[index];
+            onTheirWay.RemoveAt(index);
+            return isPaidOut
+                ? LedgerTransaction.PayOut(withdrawal, from, house, Now)
+                : LedgerTransaction.Return(withdrawal, from, house, "AccountClosed", Now);
         }
     }
 }

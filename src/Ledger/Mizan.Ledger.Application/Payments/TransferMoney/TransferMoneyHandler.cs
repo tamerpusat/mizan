@@ -9,8 +9,6 @@ internal sealed class TransferMoneyHandler(
     IWalletRepository wallets, ILedgerRepository ledger, ICurrentUser currentUser, TimeProvider clock)
     : ICommandHandler<TransferMoneyCommand, TransactionReceipt>
 {
-    private static readonly TimeSpan LimitWindow = TimeSpan.FromHours(24);
-
     public async Task<Result<TransactionReceipt>> Handle(
         TransferMoneyCommand command, CancellationToken cancellationToken)
     {
@@ -47,7 +45,7 @@ internal sealed class TransferMoneyHandler(
 
         var now = clock.GetUtcNow();
         var alreadySent = await ledger.GetSentSinceAsync(
-            source.Id, source.Currency, now - LimitWindow, cancellationToken);
+            source.Id, source.Currency, now - DailyLimit.Window, cancellationToken);
 
         var posted = LedgerTransaction.Transfer(
             source, destination, amount.Value, alreadySent, command.Description, currentUser.Id, now);

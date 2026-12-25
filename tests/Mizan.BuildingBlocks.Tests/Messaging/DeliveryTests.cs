@@ -3,6 +3,7 @@ using Mizan.Messaging;
 using Mizan.UseCases.Diagnostics;
 using Npgsql;
 using RabbitMQ.Client;
+using RabbitMQ.Client.Exceptions;
 
 namespace Mizan.BuildingBlocks.Tests.Messaging;
 
@@ -74,6 +75,42 @@ public sealed class DeliveryTests(PostgresServer server, BrokerServer brokers)
         await PutAsync(broker, "something else", Guid.NewGuid());
 
         await ShouldArriveAsync(receiver, "again and again", "something else");
+    }
+
+    /// <summary>
+    /// Whoever breaks into one service has its password for the broker. It should be good for nothing but what this service
+    /// has to say. An order to give money back, for example, can only come from the one that talks to the bank.
+    /// </summary>
+    [Theory]
+    [InlineData("risk", "ledger.commands.freeze-wallet.v1", true)]
+    [InlineData("risk", "ledger.commands.return-withdrawal.v1", false)]
+    [InlineData("risk", "ledger.events.money-deposited.v1", false)]
+    [InlineData("banking", "ledger.commands.return-withdrawal.v1", true)]
+    [InlineData("banking", "ledger.commands.unfreeze-wallet.v1", false)]
+    [InlineData("notifications", "ledger.commands.freeze-wallet.v1", false)]
+    public async Task Nobody_can_speak_in_the_name_of_another_service(string service, string message, bool isAllowed)
+    {
+        var broker = await brokers.CreateBrokerAsync();
+        await using var connection = await new ConnectionFactory { Uri = new Uri(broker.ConnectionStringFor(service)) }
+            .CreateConnectionAsync(TestContext.Current.CancellationToken);
+        await using var channel = await connection.CreateChannelAsync(
+            new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
+            TestContext.Current.CancellationToken);
+
+        async Task SendAsync() => await channel.BasicPublishAsync(
+            string.Join('.', message.Split('.')[..2]), message, mandatory: true, "{}"u8.ToArray(), TestContext.Current.CancellationToken);
+
+        if (isAllowed)
+        {
+            await SendAsync();
+            (await broker.TakeAllAsync("ledger")).Count.ShouldBe(1);
+        }
+        else
+        {
+            (await Should.ThrowAsync<AlreadyClosedException>(SendAsync)).ShutdownReason.ShouldNotBeNull()
+                .ReplyText.ShouldStartWith("ACCESS_REFUSED");
+            (await broker.TakeAllAsync("ledger")).ShouldBeEmpty();
+        }
     }
 
     /// <summary>The queue "dead-letters" is where a person can look at it.</summary>

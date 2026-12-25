@@ -14,7 +14,7 @@ public sealed class LayerTests
     /// <summary>What comes with .NET, except for the ways to a database.</summary>
     private const string DotNet = @"System(?!\.Data)|Microsoft\.CodeAnalysis|Microsoft\.Extensions\.DependencyInjection";
 
-    public static TheoryData<string> Services => ["Ledger", "Notifications", "Risk"];
+    public static TheoryData<string> Services => ["Ledger", "Notifications", "Risk", "Banking"];
 
     [Theory]
     [MemberData(nameof(Services))]
@@ -34,9 +34,11 @@ public sealed class LayerTests
     public void Persistence_does_not_know_who_uses_it(string service) =>
         ShouldNotUse(service, "Persistence", $@"Mizan\.{service}\.(Infrastructure|Api)");
 
-    [Fact]
-    public void Infrastructure_does_not_reach_around_the_application() =>
-        ShouldNotUse("Ledger", "Infrastructure", @"Mizan\.Ledger\.(Persistence|Api)");
+    [Theory]
+    [InlineData("Ledger")]
+    [InlineData("Banking")]
+    public void Infrastructure_does_not_reach_around_the_application(string service) =>
+        ShouldNotUse(service, "Infrastructure", $@"Mizan\.{service}\.(Persistence|Api)");
 
     [Theory]
     [MemberData(nameof(Services))]

@@ -434,6 +434,35 @@ tfoot .number {
   padding: 1.25rem;
 }
 
+/* Index tabs. The one in front belongs to the paper under it. */
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.tab {
+  background: color-mix(in srgb, var(--desk) 60%, var(--rule));
+  border: 0;
+  border-radius: 0.4rem 0.4rem 0 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0.7rem 1.1rem;
+}
+
+.tab[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: inset 0 3px var(--stamp);
+  font-weight: 650;
+}
+
+.tabs + .slip,
+.slip + .slip {
+  border-top: 0;
+}
+
 /* A customer's wallets */
 
 .picker {
@@ -459,28 +488,6 @@ tfoot .number {
   padding: 0;
 }
 
-.wallet-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-
-.wallet-tab {
-  background: color-mix(in srgb, var(--desk) 60%, var(--rule));
-  border: 0;
-  border-radius: 0.4rem 0.4rem 0 0;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  padding: 0.7rem 1.1rem;
-}
-
-.wallet-tab[aria-pressed='true'] {
-  background: var(--paper);
-  box-shadow: inset 0 3px var(--stamp);
-  font-weight: 650;
-}
-
 .open-wallet {
   align-items: center;
   display: flex;
@@ -492,7 +499,7 @@ tfoot .number {
 .wallet {
   display: grid;
   gap: 2rem;
-  grid-template-areas: 'summary slips' 'statement slips';
+  grid-template-areas: 'summary side' 'statement side';
   grid-template-columns: minmax(0, 1fr) 22rem;
   grid-template-rows: auto 1fr;
 }
@@ -520,11 +527,11 @@ tfoot .number {
   margin-left: 0.9rem;
 }
 
-.slips {
+.side {
   align-content: start;
   display: grid;
   gap: 1.5rem;
-  grid-area: slips;
+  grid-area: side;
 }
 
 .statement {
@@ -654,7 +661,7 @@ dialog::backdrop {
   }
 
   .wallet {
-    grid-template-areas: 'summary' 'slips' 'statement';
+    grid-template-areas: 'summary' 'side' 'statement';
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
   }

@@ -109,6 +109,83 @@
       },
       "pending": false,
       "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
+          "amount": 14000,
+          "currency": "TRY",
+          "from": {
+            "ownerName": "Deniz Kaya",
+            "walletId": "de712000-0000-4000-8000-000000000007",
+            "walletNumber": "MZ-0000-0000-0007"
+          },
+          "transactionId": "71d4a000-0000-4000-8000-000000000006"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a withdrawal",
+      "matchingRules": {
+        "body": {
+          "$.amount": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.from.ownerName": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.from.walletId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.from.walletNumber": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.transactionId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.events.withdrawal-requested.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
     }
   ],
   "metadata": {

@@ -53,6 +53,7 @@ public static class DependencyInjection
         services.AddSingleton(MessageHandlers.Register(handlers, services));
         services.AddSingleton(new InboxOptions(atOnce));
         services.AddScoped<InboxStore>();
+        services.AddScoped<IInbox, SideDoor>();
         services.AddScoped<InboxProcessor>();
         services.AddHostedService<InboxReceiver>();
         services.AddHostedService<InboxWorker>();

@@ -18,7 +18,9 @@ public class TextsTest {
                     "send.recipient", "To wallet number",
                     "send.done", "{amount} sent.",
                     "statement.sent", "To {name}",
-                    "news.received", "You received {amount} from {name}."),
+                    "news.received", "You received {amount} from {name}.",
+                    "news.returned", "{amount} came back. {reason}",
+                    "reason.closed", "The account is closed."),
             Language.TR,
             Map.of(
                     "signIn.title", "Giriş yapın",
@@ -26,7 +28,9 @@ public class TextsTest {
                     "send.recipient", "Alıcının cüzdan numarası",
                     "send.done", "{amount} gönderildi.",
                     "statement.sent", "Alıcı: {name}",
-                    "news.received", "{name} size {amount} gönderdi.")));
+                    "news.received", "{name} size {amount} gönderdi.",
+                    "news.returned", "{amount} geri döndü. {reason}",
+                    "reason.closed", "Hesap kapalı.")));
 
     @DataProvider
     public Object[][] translations() {
@@ -35,6 +39,8 @@ public class TextsTest {
             {"1,250.75 TRY sent.", "1.250,75 TRY gönderildi."},
             // The gaps are not in the same order in both languages.
             {"You received 120.00 TRY from Ayşe.", "Ayşe size 120,00 TRY gönderdi."},
+            // What fills the second gap is a text itself.
+            {"60.00 TRY came back. The account is closed.", "60,00 TRY geri döndü. Hesap kapalı."},
             // This also fits "To {name}", but a text without a gap says exactly this.
             {"To wallet number", "Alıcının cüzdan numarası"},
             // These would do damage in a regular expression.

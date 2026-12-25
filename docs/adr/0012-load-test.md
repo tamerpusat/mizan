@@ -61,7 +61,9 @@ payment needs, together with the two requests that come with it, when there are 
 | Together | 10.4 ms | 12.2 ms | 13.4 ms | 13.6 ms |
 
 The last service came almost for free, because the changes in the table above had saved so much. In return for the rest,
-one of them can be out of order without the others, and each can get as much time as it is worth.
+one of them can be out of order without the others, and each can get as much time as it is worth. Since then, another one
+has come that [talks to a bank](0017-money-for-a-bank.md). It has nothing to do with these payments, and only looks every
+second whether there is something to do. For that it needs two hundredths of a processor.
 
 **The result**, measured on four processor cores that all services, their databases, the broker, Grafana and the load test
 had to share. For every payment, somebody also looked at their wallets and somebody else at their statement. The first

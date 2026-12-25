@@ -53,6 +53,22 @@ public sealed class EventPublisherTests
             new TransactionReversedMessage(reversal.Id, deposit.Id, 250, "TRY", Told(_ayse), To: null));
     }
 
+    /// <summary>Whoever has to pay the money out needs the whole number of the account, and nobody else gets it.</summary>
+    [Fact]
+    public void A_withdrawal_and_what_the_bank_makes_of_it()
+    {
+        var house = House();
+        var withdrawal = Withdraw(_ayse, house, 40).Value;
+        PublishedFor(withdrawal).ShouldBe(
+            new WithdrawalRequestedMessage(withdrawal.Id, 40, "TRY", Told(_ayse), "TR330006100519786457841326"));
+
+        PublishedFor(LedgerTransaction.PayOut(withdrawal, _ayse, house, Now)).ShouldBe(
+            new WithdrawalCompletedMessage(withdrawal.Id, 40, "TRY", Told(_ayse)));
+
+        PublishedFor(LedgerTransaction.Return(withdrawal, _ayse, house, "AccountClosed", Now)).ShouldBe(
+            new WithdrawalReturnedMessage(withdrawal.Id, 40, "TRY", Told(_ayse), "AccountClosed"));
+    }
+
     [Fact]
     public void A_wallet_that_is_frozen_and_unfrozen_again()
     {

@@ -36,6 +36,28 @@ public sealed class ContractTests(RiskApi api) : IClassFixture<RiskApi>
     }
 
     [Fact]
+    public async Task A_withdrawal_counts_as_money_that_is_gone()
+    {
+        var deniz = new WalletInMessage(new("de712000-0000-4000-8000-000000000007"), "MZ-0000-0000-0007", "Deniz Kaya");
+        await api.HearAboutTransferAsync(NewWallet(), deniz, 15_000, Morning);
+
+        await _contract.NeedsAsync(
+            "a withdrawal",
+            "ledger.events.withdrawal-requested.v1",
+            new
+            {
+                transactionId = Id(new("71d4a000-0000-4000-8000-000000000006")),
+                amount = Amount(14_000),
+                currency = Currency("TRY"),
+                from = WalletOf(deniz),
+            },
+            (name, body) => api.ReceiveAsync(name, body, Morning.AddMinutes(1)));
+
+        var suspicion = await api.WaitForCaseAsync(deniz);
+        (suspicion.Received, suspicion.Sent, suspicion.OwnerName).ShouldBe((15_000m, 14_000m, "Deniz Kaya"));
+    }
+
+    [Fact]
     public async Task The_ledger_gets_everything_that_it_needs_to_follow()
     {
         var wallet = NewWallet();

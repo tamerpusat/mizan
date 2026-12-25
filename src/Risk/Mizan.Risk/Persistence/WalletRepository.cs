@@ -6,37 +6,38 @@ namespace Mizan.Risk.Persistence;
 internal sealed class WalletRepository(DbSession session) : IWalletRepository
 {
     public async Task<IReadOnlyList<WalletActivity>> RecordAsync(
-        Transfer transfer, decimal largeAmount, decimal almostLargeAmount, CancellationToken cancellationToken)
+        Payment payment, decimal largeAmount, decimal almostLargeAmount, CancellationToken cancellationToken)
     {
-        Guid[] walletIds = [transfer.From.Id, transfer.To.Id];
+        KnownWallet[] wallets = payment.To is null ? [payment.From] : [payment.From, payment.To];
+        Guid[] walletIds = [.. wallets.Select(wallet => wallet.Id)];
 
         session.Enqueue(
-            Sql.Wallets.HoldBoth,
+            Sql.Wallets.Hold,
             new
             {
                 Ids = walletIds,
-                Numbers = new[] { transfer.From.Number, transfer.To.Number },
-                OwnerNames = new[] { transfer.From.OwnerName, transfer.To.OwnerName },
-                transfer.Currency,
+                Numbers = wallets.Select(wallet => wallet.Number).ToArray(),
+                OwnerNames = wallets.Select(wallet => wallet.OwnerName).ToArray(),
+                payment.Currency,
             });
         session.Enqueue(
             Sql.Movements.Insert,
             new
             {
-                transfer.TransactionId,
-                SenderId = transfer.From.Id,
-                RecipientId = transfer.To.Id,
-                transfer.Amount,
-                transfer.OccurredAt,
+                payment.TransactionId,
+                SenderId = payment.From.Id,
+                RecipientId = payment.To?.Id,
+                payment.Amount,
+                payment.OccurredAt,
             });
-        session.Enqueue(Sql.Movements.ForgetOld, new { WalletIds = walletIds, transfer.OccurredAt });
+        session.Enqueue(Sql.Movements.ForgetOld, new { WalletIds = walletIds, payment.OccurredAt });
 
         var activities = await session.QueryAsync<ActivityRow>(
             Sql.Movements.GetActivity,
             new { WalletIds = walletIds, LargeAmount = largeAmount, AlmostLargeAmount = almostLargeAmount },
             cancellationToken);
 
-        return [.. activities.Select(activity => activity.In(transfer.Currency))];
+        return [.. activities.Select(activity => activity.In(payment.Currency))];
     }
 
     private sealed record ActivityRow(

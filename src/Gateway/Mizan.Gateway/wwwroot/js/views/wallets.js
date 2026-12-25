@@ -57,9 +57,9 @@ export function walletsView() {
 function walletPicker(onSelect) {
   const welcome = h('div', { hidden: true }, h('h1', {}, t('wallets.first')), h('p', {}, t('wallets.firstHint')));
 
-  const tabs = h('div', { class: 'wallet-tabs' });
+  const tabs = h('div', { class: 'tabs' });
   const showTabs = keyedList(tabs, ({ id }) => id, ({ id, currency, balance }) =>
-    h('button', { class: 'wallet-tab', type: 'button', 'data-testid': 'wallet-tab', 'data-wallet-id': id, onclick: () => onSelect(id) },
+    h('button', { class: 'tab', type: 'button', 'data-testid': 'wallet-tab', 'data-wallet-id': id, onclick: () => onSelect(id) },
       h('span', {}, currency), ' ', h('span', { class: 'figure' }, formatAmount(balance))));
 
   const currencies = h('select', { id: 'open-currency', name: 'currency', 'data-testid': 'open-currency' });

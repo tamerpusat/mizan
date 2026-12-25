@@ -48,6 +48,11 @@ public final class Person implements AutoCloseable {
     @Setter
     private Device device = Device.DESKTOP;
 
+    /** Where this person wants to have money paid out. */
+    @Getter
+    @Setter
+    private BankAccount bankAccount = BankAccount.GOOD;
+
     public Account account() {
         if (account == null) {
             account = entrance.get();

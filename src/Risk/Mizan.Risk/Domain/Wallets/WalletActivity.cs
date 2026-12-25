@@ -1,8 +1,8 @@
 namespace Mizan.Risk.Domain.Wallets;
 
 /// <summary>
-/// What a wallet has done lately, without what somebody has already looked at. It is about payments between customers:
-/// money that somebody adds to their own wallet is not suspicious.
+/// What a wallet has done lately, without what somebody has already looked at. Money comes from other customers, and
+/// leaves to them or to a bank. What somebody adds to their own wallet is not in here, because it is not suspicious.
 /// </summary>
 /// <param name="WalletId">Whose activity it is.</param>
 /// <param name="Currency">The currency of all amounts.</param>

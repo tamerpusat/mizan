@@ -14,6 +14,18 @@ public sealed record MoneyTransferred(
     WalletIdentity From,
     WalletIdentity To) : IDomainEvent;
 
+/// <param name="TransactionId">The withdrawal. The two events below say what has become of it.</param>
+/// <param name="Iban">Where the money has to go.</param>
+public sealed record WithdrawalRequested(
+    Guid EventId, DateTimeOffset OccurredAt, Guid TransactionId, Money Amount, WalletIdentity From, Iban Iban) : IDomainEvent;
+
+public sealed record WithdrawalCompleted(
+    Guid EventId, DateTimeOffset OccurredAt, Guid TransactionId, Money Amount, WalletIdentity From) : IDomainEvent;
+
+/// <param name="Reason">Why the bank could not pay the money out.</param>
+public sealed record WithdrawalReturned(
+    Guid EventId, DateTimeOffset OccurredAt, Guid TransactionId, Money Amount, WalletIdentity From, string Reason) : IDomainEvent;
+
 /// <param name="From">Who had to give the money back.</param>
 /// <param name="To">Who has got it back. Null if it was a deposit: then it has left the system again.</param>
 public sealed record TransactionReversed(

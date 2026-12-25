@@ -59,6 +59,10 @@ public final class MizanApi {
         post(owner, "/wallets/" + wallet.id() + "/deposits", Map.of("amount", money.amount()), 201);
     }
 
+    public void withdraw(Account owner, Wallet wallet, Money money, String iban) {
+        post(owner, "/wallets/" + wallet.id() + "/withdrawals", Map.of("amount", money.amount(), "iban", iban), 201);
+    }
+
     public void transfer(Account sender, Wallet from, Wallet to, Money money, String description) {
         var transfer = Map.of(
                 "sourceWalletId", from.id(),

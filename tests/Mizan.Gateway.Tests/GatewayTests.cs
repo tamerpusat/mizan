@@ -31,6 +31,19 @@ public sealed class GatewayTests(EchoService service) : IAsyncDisposable
             "POST", "/api/v1/transfers?a=b", "Bearer a token", "a key", """{"amount": 10}"""));
     }
 
+    /// <summary>The bank has signed every single byte of it, so nothing on the way may be changed.</summary>
+    [Fact]
+    public async Task What_the_bank_reports_arrives_unchanged()
+    {
+        const string Report = """{ "id" :"1",  "type":"transfer.executed" }""";
+        using var body = new StringContent(Report, Encoding.UTF8, "application/json");
+
+        var response = await _gateway.CreateClient().PostAsync("/webhooks/bank", body, Cancellation);
+
+        (await response.Content.ReadFromJsonAsync<EchoService.Received>(Cancellation)).ShouldBe(
+            new EchoService.Received("POST", "/webhooks/bank", Authorization: null, IdempotencyKey: null, Report));
+    }
+
     /// <summary>The services trust each other with more than they tell the rest of the world.</summary>
     [Theory]
     [InlineData("/.well-known/jwks.json")]

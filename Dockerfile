@@ -3,7 +3,7 @@
 # Every application becomes an image of its own: docker build --target ledger .
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /mizan
-ARG APPS="Gateway/Mizan.Gateway Ledger/Mizan.Ledger.Api Notifications/Mizan.Notifications Risk/Mizan.Risk"
+ARG APPS="Gateway/Mizan.Gateway Ledger/Mizan.Ledger.Api Notifications/Mizan.Notifications Risk/Mizan.Risk Banking/Mizan.Banking TestBank/Mizan.TestBank"
 
 # Packages change rarely and code often, so they are restored in a layer of their own.
 COPY global.json Directory.Build.props Directory.Packages.props ./
@@ -32,6 +32,15 @@ ENTRYPOINT ["dotnet", "Mizan.Notifications.dll"]
 FROM runtime AS risk
 COPY --from=build /apps/Risk/Mizan.Risk .
 ENTRYPOINT ["dotnet", "Mizan.Risk.dll"]
+
+FROM runtime AS banking
+COPY --from=build /apps/Banking/Mizan.Banking .
+ENTRYPOINT ["dotnet", "Mizan.Banking.dll"]
+
+# A stand-in for a real bank. It is no part of the product.
+FROM runtime AS test-bank
+COPY --from=build /apps/TestBank/Mizan.TestBank .
+ENTRYPOINT ["dotnet", "Mizan.TestBank.dll"]
 
 FROM runtime AS gateway
 COPY --from=build /apps/Gateway/Mizan.Gateway .

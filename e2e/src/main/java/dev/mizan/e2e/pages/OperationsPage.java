@@ -14,6 +14,7 @@ public final class OperationsPage {
     private static final By VERDICT = testId("stamp");
     private static final By TRANSACTIONS = testId("transaction");
     private static final By DESCRIPTION = testId("transaction-description");
+    private static final By PROGRESS = testId("withdrawal-progress");
     private static final By CASES = testId("case");
     private static final By WALLET_NUMBER = testId("case-wallet");
     private static final By REASON = testId("case-reason");
@@ -40,6 +41,11 @@ public final class OperationsPage {
                         TRANSACTIONS,
                         row -> row.text(DESCRIPTION).equals(description) && row.has(testId("is-reversed")))
                 .contains(true);
+    }
+
+    /** What a bank has made of the withdrawals that are on the screen right now, newest first. */
+    public List<String> progressOfWithdrawals() {
+        return ui.textsOf(PROGRESS);
     }
 
     /** Asks for the reversal of the transaction with this description, which opens a dialog. */

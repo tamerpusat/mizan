@@ -9,7 +9,8 @@ public sealed record GetStatementQuery(Guid WalletId, long? Before, int Limit) :
 public sealed record Statement(IReadOnlyList<StatementLine> Lines, long? NextCursor);
 
 /// <param name="Amount">Negative when money left the wallet.</param>
-/// <param name="Counterparty">The other customer, or null when the money came from outside.</param>
+/// <param name="Counterparty">The other customer, or null when the money comes from the bank or goes there.</param>
+/// <param name="FollowUp">What has become of it: "Reversal", "Payout" or "Return". Null if nothing has.</param>
 public sealed record StatementLine(
     long EntryId,
     Guid TransactionId,
@@ -18,4 +19,5 @@ public sealed record StatementLine(
     decimal BalanceAfter,
     string? Counterparty,
     string? Description,
+    string? FollowUp,
     DateTimeOffset PostedAt);

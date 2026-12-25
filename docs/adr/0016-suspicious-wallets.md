@@ -9,7 +9,8 @@ lends their brother the money for a car.
 ## Decision
 
 **A service of its own looks at every payment, right after it was made.** It hears about it from the ledger, and
-remembers for every wallet what went in and out in the last 24 hours. Three rules look at that:
+remembers for every wallet what went in and out in the last 24 hours. Money that goes to a bank is as gone as money that
+goes to another customer. Three rules look at that:
 
 | Pattern | What it looks like | What happens |
 |---|---|---|
@@ -26,7 +27,7 @@ What counts as a lot in which currency stands in the settings, together with all
   `ledger.commands.freeze-wallet.v1` goes to the one who can do it, and the broker accepts it only from the risk service.
 - **A case can only undo what it has done itself.** The ledger remembers for which case it has frozen a wallet. What an
   operator has frozen stays frozen, whatever becomes of the case.
-- **The order of the messages does not matter.** Both wallets are looked at again after every payment, as of the time of
+- **The order of the messages does not matter.** All wallets that are involved are looked at again after every payment, as of the time of
   their last one. And when a request to freeze a wallet arrives after the one that takes it back, the ledger sees that it
   is older, and ignores it.
 - **Two payments at the same moment do not miss each other.** Whoever deals with a payment first locks both wallets.

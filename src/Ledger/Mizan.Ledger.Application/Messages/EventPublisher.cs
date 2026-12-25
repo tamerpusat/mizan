@@ -41,6 +41,23 @@ public sealed class EventPublisher(IMessageSender messages)
             From(reversed.From),
             reversed.To is null ? null : From(reversed.To)),
 
+        WithdrawalRequested requested => new WithdrawalRequestedMessage(
+            requested.TransactionId,
+            requested.Amount.Amount,
+            requested.Amount.Currency.Code,
+            From(requested.From),
+            requested.Iban.Value),
+
+        WithdrawalCompleted completed => new WithdrawalCompletedMessage(
+            completed.TransactionId, completed.Amount.Amount, completed.Amount.Currency.Code, From(completed.From)),
+
+        WithdrawalReturned returned => new WithdrawalReturnedMessage(
+            returned.TransactionId,
+            returned.Amount.Amount,
+            returned.Amount.Currency.Code,
+            From(returned.From),
+            returned.Reason),
+
         WalletFrozen frozen => new WalletFrozenMessage(From(frozen.Wallet), frozen.Currency.Code),
 
         WalletUnfrozen unfrozen => new WalletUnfrozenMessage(From(unfrozen.Wallet), unfrozen.Currency.Code),

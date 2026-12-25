@@ -17,6 +17,7 @@ internal sealed class NotificationRepository(DbSession session) : INotificationR
                 notification.Amount,
                 notification.Currency,
                 notification.Counterparty,
+                notification.Reason,
                 notification.CreatedAt,
             });
         return Task.CompletedTask;

@@ -26,7 +26,9 @@ export function notificationPanel() {
   };
 }
 
-const notificationItem = ({ kind, amount, currency, counterparty, createdAt }) =>
-  h('li', { 'data-testid': 'notification' },
-    h('span', {}, t(`notification.${kind}`, { amount: formatMoney(amount, currency), currency, counterparty })),
+function notificationItem({ kind, amount, currency, counterparty, reason, createdAt }) {
+  const values = { amount: formatMoney(amount, currency), currency, counterparty, reason: reason && t(`reason.${reason}`) };
+  return h('li', { 'data-testid': 'notification' },
+    h('span', {}, t(`notification.${kind}`, values)),
     h('time', { datetime: createdAt }, formatMoment(createdAt)));
+}

@@ -66,6 +66,8 @@ export const api = {
   statement: (walletId, before) => send('GET', `/wallets/${walletId}/statement?${query({ limit: 10, before })}`),
   deposit: (walletId, amount, idempotencyKey) =>
     send('POST', `/wallets/${walletId}/deposits`, { body: { amount }, idempotencyKey }),
+  withdraw: (walletId, body, idempotencyKey) =>
+    send('POST', `/wallets/${walletId}/withdrawals`, { body, idempotencyKey }),
   transfer: (body, idempotencyKey) => send('POST', '/transfers', { body, idempotencyKey }),
   notifications: () => send('GET', '/notifications'),
 

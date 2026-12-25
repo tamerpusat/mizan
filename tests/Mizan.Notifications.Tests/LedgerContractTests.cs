@@ -75,6 +75,33 @@ public sealed class LedgerContractTests(NotificationsApi api) : IClassFixture<No
     }
 
     [Fact]
+    public async Task A_withdrawal_that_was_paid_out_is_told_to_whoever_asked_for_it()
+    {
+        await ReceiveAsync<WithdrawalCompleted>("a withdrawal that was paid out", new
+        {
+            amount = Amount(75),
+            currency = Currency("TRY"),
+            from = new { ownerId = Id(Ayse) },
+        });
+
+        await ShouldBeToldAsync(Ayse, NotificationKind.MoneyPaidOut, 75);
+    }
+
+    [Fact]
+    public async Task A_withdrawal_that_could_not_be_paid_out_is_told_with_the_reason()
+    {
+        await ReceiveAsync<WithdrawalReturned>("a withdrawal that could not be paid out", new
+        {
+            amount = Amount(80),
+            currency = Currency("TRY"),
+            from = new { ownerId = Id(Ayse) },
+            reason = Text("AccountClosed"),
+        });
+
+        await ShouldBeToldAsync(Ayse, NotificationKind.MoneyNotPaidOut, 80, reason: "AccountClosed");
+    }
+
+    [Fact]
     public async Task A_wallet_that_is_frozen_is_told_to_its_owner()
     {
         await ReceiveAsync<WalletFrozen>("a wallet that is frozen", new
@@ -103,13 +130,14 @@ public sealed class LedgerContractTests(NotificationsApi api) : IClassFixture<No
             occasion, MessageNameAttribute.Of(typeof(T)), content, (name, body) => api.ReceiveAsync(name, body, Occurrence));
 
     private async Task ShouldBeToldAsync(
-        Guid userId, NotificationKind kind, decimal? amount, string? counterparty = null)
+        Guid userId, NotificationKind kind, decimal? amount, string? counterparty = null, string? reason = null)
     {
         var notifications = await Eventually.GetAsync(
             () => api.GetNotificationsAsync(userId), items => items.Any(IsMeant));
 
         var notification = notifications.Single(IsMeant);
         notification.Counterparty.ShouldBe(counterparty);
+        notification.Reason.ShouldBe(reason);
         notification.CreatedAt.ShouldBe(Occurrence);
 
         bool IsMeant(NotificationItem item) =>

@@ -1,10 +1,14 @@
 <Solution>
+  <Folder Name="/src/Banking/">
+    <Project Path="src/Banking/Mizan.Banking/Mizan.Banking.csproj" />
+  </Folder>
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Mizan.Database/Mizan.Database.csproj" />
     <Project Path="src/BuildingBlocks/Mizan.Hosting/Mizan.Hosting.csproj" />
     <Project Path="src/BuildingBlocks/Mizan.Messaging/Mizan.Messaging.csproj" />
     <Project Path="src/BuildingBlocks/Mizan.SharedKernel/Mizan.SharedKernel.csproj" />
     <Project Path="src/BuildingBlocks/Mizan.UseCases/Mizan.UseCases.csproj" />
+    <Project Path="src/BuildingBlocks/Mizan.Workers/Mizan.Workers.csproj" />
   </Folder>
   <Folder Name="/src/Gateway/">
     <Project Path="src/Gateway/Mizan.Gateway/Mizan.Gateway.csproj" />
@@ -22,8 +26,12 @@
   <Folder Name="/src/Risk/">
     <Project Path="src/Risk/Mizan.Risk/Mizan.Risk.csproj" />
   </Folder>
+  <Folder Name="/src/TestBank/">
+    <Project Path="src/TestBank/Mizan.TestBank/Mizan.TestBank.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mizan.ArchitectureTests/Mizan.ArchitectureTests.csproj" />
+    <Project Path="tests/Mizan.Banking.Tests/Mizan.Banking.Tests.csproj" />
     <Project Path="tests/Mizan.BuildingBlocks.Tests/Mizan.BuildingBlocks.Tests.csproj" />
     <Project Path="tests/Mizan.Gateway.Tests/Mizan.Gateway.Tests.csproj" />
     <Project Path="tests/Mizan.Ledger.IntegrationTests/Mizan.Ledger.IntegrationTests.csproj" />

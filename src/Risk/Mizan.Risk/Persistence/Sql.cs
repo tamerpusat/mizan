@@ -26,7 +26,7 @@ internal static class Sql
 
     internal static class Wallets
     {
-        public static readonly string HoldBoth = Folder.Read("Wallets.HoldBoth");
+        public static readonly string Hold = Folder.Read("Wallets.Hold");
         public static readonly string HoldForCase = Folder.Read("Wallets.HoldForCase");
     }
 }

@@ -8,7 +8,8 @@ of it happened or nothing, whatever breaks around it. To see that the books stil
 application as an operator.
 
 The second one: **which service is it?** Most alerts say so. Only the ledger moves money. When any of the others is
-out of order, payments go on, and what the others have missed is delivered to them later.
+out of order, payments go on, and what the others have missed is delivered to them later. Only what goes to a bank
+waits until the service *banking* is back.
 
 ## PaymentsFail
 
@@ -116,6 +117,34 @@ the form of a message, or the service broke down twenty times while it had it. S
    ```
 
    Now the page of the queue has a section *Move messages*.
+
+## MoneyIsStuck
+
+For half an hour, a bank has not said what has become of a withdrawal. The money has left the wallet of a customer and
+has not arrived anywhere. It is not lost: the trial balance shows it as on its way, and the service *banking* asks the
+bank again and again, always under the same reference, so the bank cannot pay twice.
+
+1. Look at *What the bank answers*. If there are no answers, the log of the service says why:
+   `docker compose logs banking | grep "gave no answer"`. When the bank is down or cannot be reached, nothing is left to
+   do but to wait. Within five minutes after it is back, everything is on its way again.
+2. `The bank has answered with 401` means that it does not accept our key any more. Set the new one:
+   `Bank__ApiKey`.
+3. If the bank does answer, it has the order and does not finish it. Find out which one it is, in the database of the
+   service:
+
+   ```sql
+   SELECT id, status, amount, currency, requested_at, unanswered FROM payouts
+   WHERE finished_at IS NULL ORDER BY requested_at LIMIT 20;
+   ```
+
+   The bank knows the transfer under this `id`. Ask it what is wrong.
+4. **Never give the money back before the bank has confirmed that it will not pay.** If it only says so on the phone, tell
+   the service what it would have reported. It does the rest, and the customer is told:
+
+   ```sql
+   INSERT INTO messaging.inbox (id, name, payload, occurred_at, received_at, next_attempt_at)
+   VALUES (gen_random_uuid(), 'bank.events.transfer-rejected.v1', '{"reference": "THE ID"}', now(), now(), now());
+   ```
 
 ## ConnectionsRunOut
 

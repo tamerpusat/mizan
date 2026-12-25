@@ -12,5 +12,6 @@ internal static class ApiReference
             .WithTitle("Mizan")
             .AddDocument("ledger", "Ledger", "/openapi/ledger.json")
             .AddDocument("notifications", "Notifications", "/openapi/notifications.json")
-            .AddDocument("risk", "Risk", "/openapi/risk.json"));
+            .AddDocument("risk", "Risk", "/openapi/risk.json")
+            .AddDocument("banking", "Banking", "/openapi/banking.json"));
 }

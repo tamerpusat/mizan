@@ -1,4 +1,4 @@
--- The hour and the day end with the last transfer of the wallet, and not now: a message can arrive late.
+-- The hour and the day end with the last payment of the wallet, and not now: a message can arrive late.
 SELECT wallet_id,
        coalesce(sum(amount) FILTER (WHERE amount > 0 AND age < interval '1 hour'), 0) AS received_in_an_hour,
        coalesce(-sum(amount) FILTER (WHERE amount < 0 AND age < interval '1 hour'), 0) AS sent_in_an_hour,

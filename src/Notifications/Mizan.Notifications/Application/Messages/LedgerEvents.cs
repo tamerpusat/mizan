@@ -18,6 +18,16 @@ internal sealed record MoneyTransferred(decimal Amount, string Currency, Counter
 [MessageName("ledger.events.transaction-reversed.v1")]
 internal sealed record TransactionReversed(decimal Amount, string Currency, Reader From, Reader? To);
 
+[MessageName("ledger.events.withdrawal-completed.v1")]
+internal sealed record WithdrawalCompleted(decimal Amount, string Currency, Reader From);
+
+/// <param name="Amount">How much money is back in the wallet.</param>
+/// <param name="Currency">The currency of the wallet.</param>
+/// <param name="From">Who wanted to have it paid out.</param>
+/// <param name="Reason">Why the bank could not do that, in one word such as "AccountClosed".</param>
+[MessageName("ledger.events.withdrawal-returned.v1")]
+internal sealed record WithdrawalReturned(decimal Amount, string Currency, Reader From, string Reason);
+
 [MessageName("ledger.events.wallet-frozen.v1")]
 internal sealed record WalletFrozen(Reader Wallet, string Currency);
 

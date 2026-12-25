@@ -25,6 +25,12 @@ public static class LedgerErrors
     public static readonly Error CannotReverseReversal =
         Error.BusinessRule("Ledger.CannotReverseReversal", "A reversal cannot itself be reversed.");
 
+    public static readonly Error CannotReverseWithdrawal =
+        Error.BusinessRule("Ledger.CannotReverseWithdrawal", "Only the bank can say what becomes of a withdrawal.");
+
+    public static readonly Error InvalidIban =
+        Error.Validation("Withdrawal.InvalidIban", "This is not a valid IBAN. Check it for typing mistakes.");
+
     public static Error DailyLimitExceeded(Money limit) =>
         Error.BusinessRule("Transfer.DailyLimitExceeded", $"This would exceed your daily transfer limit of {limit}.");
 }

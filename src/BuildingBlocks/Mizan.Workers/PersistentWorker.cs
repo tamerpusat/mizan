@@ -2,13 +2,13 @@ using System.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace Mizan.Messaging;
+namespace Mizan.Workers;
 
 /// <summary>
 /// Works until the application stops. When something fails that will be there again later, such as the database or
 /// the broker, it begins anew after a moment.
 /// </summary>
-internal abstract partial class PersistentWorker(ILogger logger) : BackgroundService
+public abstract partial class PersistentWorker(ILogger logger) : BackgroundService
 {
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(1);
 

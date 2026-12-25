@@ -3,6 +3,7 @@ package dev.mizan.e2e.glue;
 import static java.util.Objects.requireNonNullElse;
 
 import dev.mizan.e2e.browser.Device;
+import dev.mizan.e2e.cast.BankAccount;
 import dev.mizan.e2e.cast.Cast;
 import dev.mizan.e2e.cast.Person;
 import dev.mizan.e2e.config.Settings;
@@ -49,14 +50,23 @@ public final class Vocabulary {
         return name.equals("Turkish") ? Language.TR : Language.EN;
     }
 
+    @ParameterType("pays|finds out that the account is closed|loses its first answer|forgets to report what it has done"
+            + "|reports everything twice|says that the account is somebody else's")
+    public BankAccount habit(String words) {
+        return BankAccount.atBankThat(words);
+    }
+
     /** A text of the interface. Scenarios quote it in English, and get it in the language of this run. */
     @ParameterType("\"([^\"]*)\"")
     public String text(String english) {
         return texts.translate(english, settings.language());
     }
 
+    /** The fourth column says what a bank has made of a withdrawal. Most tables do not have it. */
     @DataTableType
     public StatementLine statementLine(List<String> cells) {
-        return new StatementLine(text(cells.get(0)), requireNonNullElse(cells.get(1), ""), Amounts.parse(cells.get(2)));
+        var progress = cells.size() > 3 && cells.get(3) != null ? text(cells.get(3)) : "";
+        return new StatementLine(
+                text(cells.get(0)), requireNonNullElse(cells.get(1), ""), Amounts.parse(cells.get(2)), progress);
     }
 }

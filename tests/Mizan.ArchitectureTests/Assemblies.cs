@@ -11,7 +11,7 @@ namespace Mizan.ArchitectureTests;
 internal static class Assemblies
 {
     public static readonly Assembly[] BuildingBlocks =
-        [.. Load("SharedKernel", "UseCases", "Database", "Messaging", "Hosting")];
+        [.. Load("SharedKernel", "UseCases", "Workers", "Database", "Messaging", "Hosting")];
 
     /// <summary>What can be deployed on its own, each with the assemblies that belong to it alone.</summary>
     public static readonly Assembly[][] Applications =
@@ -20,6 +20,7 @@ internal static class Assemblies
         [.. Load("Ledger.Domain", "Ledger.Application", "Ledger.Persistence", "Ledger.Infrastructure", "Ledger.Api")],
         [.. Load("Notifications")],
         [.. Load("Risk")],
+        [.. Load("Banking")],
     ];
 
     public static readonly Assembly[] All = [.. BuildingBlocks, .. Applications.SelectMany(assemblies => assemblies)];

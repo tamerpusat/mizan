@@ -28,6 +28,14 @@ public sealed class RiskApi(PostgresServer postgres, BrokerServer rabbit, TestIs
                 new MoneyTransferred(Guid.NewGuid(), amount, "TRY", from, to), JsonSerializerOptions.Web),
             occurredAt);
 
+    /// <summary>The money goes to an account at a bank.</summary>
+    internal Task HearAboutWithdrawalAsync(WalletInMessage from, decimal amount, DateTimeOffset occurredAt) =>
+        ReceiveAsync(
+            MessageNameAttribute.Of(typeof(WithdrawalRequested)),
+            JsonSerializer.Serialize(
+                new WithdrawalRequested(Guid.NewGuid(), amount, "TRY", from), JsonSerializerOptions.Web),
+            occurredAt);
+
     internal async Task<IReadOnlyList<CaseOverview>> GetCasesAsync(WalletInMessage wallet)
     {
         var cases = await CreateClientFor(Guid.NewGuid(), "Operator")

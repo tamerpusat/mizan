@@ -12,9 +12,10 @@ public sealed record TestBroker(string Host, int Port, string VirtualHost)
     public string ConnectionStringFor(string user) => $"amqp://{user}:{user}@{Host}:{Port}/{VirtualHost}";
 
     /// <summary>Puts a message into the queue of a service, addressed as another service would do it.</summary>
-    public Task DeliverAsync(string service, string messageName, string body, DateTimeOffset occurredAt)
+    public Task DeliverAsync(
+        string service, string messageName, string body, DateTimeOffset occurredAt, string? traceParent = null)
     {
-        var message = new Message(Guid.CreateVersion7(), messageName, body, occurredAt, TraceParent: null);
+        var message = new Message(Guid.CreateVersion7(), messageName, body, occurredAt, traceParent);
         return PutAsync(service, Envelope.Address(message, "test"), body);
     }
 

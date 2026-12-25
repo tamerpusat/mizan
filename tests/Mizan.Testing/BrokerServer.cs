@@ -47,9 +47,15 @@ public sealed class BrokerServer : IAsyncLifetime
         definitions.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         await SucceedAsync(_management.PostAsync(new Uri($"definitions/{virtualHost}", UriKind.Relative), definitions));
 
-        foreach (var permission in JsonSerializer.Deserialize<UserRights>(Definitions, JsonSerializerOptions.Web)!.Permissions)
+        var rights = JsonSerializer.Deserialize<UserRights>(Definitions, JsonSerializerOptions.Web)!;
+        foreach (var permission in rights.Permissions)
         {
             await SucceedAsync(_management.PutAsJsonAsync($"permissions/{virtualHost}/{permission.User}", permission));
+        }
+
+        foreach (var permission in rights.TopicPermissions)
+        {
+            await SucceedAsync(_management.PutAsJsonAsync($"topic-permissions/{virtualHost}/{permission.User}", permission));
         }
 
         return new TestBroker(_container.Hostname, _container.GetMappedPublicPort(Amqp), virtualHost);
@@ -70,11 +76,19 @@ public sealed class BrokerServer : IAsyncLifetime
         response.EnsureSuccessStatusCode();
     }
 
-    private sealed record UserRights(IReadOnlyList<Permission> Permissions);
+    private sealed record UserRights(
+        IReadOnlyList<Permission> Permissions,
+        [property: JsonPropertyName("topic_permissions")] IReadOnlyList<TopicPermission> TopicPermissions);
 
     private sealed record Permission(
         [property: JsonPropertyName("user")] string User,
         [property: JsonPropertyName("configure")] string Configure,
+        [property: JsonPropertyName("write")] string Write,
+        [property: JsonPropertyName("read")] string Read);
+
+    private sealed record TopicPermission(
+        [property: JsonPropertyName("user")] string User,
+        [property: JsonPropertyName("exchange")] string Exchange,
         [property: JsonPropertyName("write")] string Write,
         [property: JsonPropertyName("read")] string Read);
 }

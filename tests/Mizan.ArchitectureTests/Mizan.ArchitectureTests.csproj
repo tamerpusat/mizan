@@ -4,6 +4,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/Banking/Mizan.Banking/Mizan.Banking.csproj" />
     <ProjectReference Include="../../src/Gateway/Mizan.Gateway/Mizan.Gateway.csproj" />
     <ProjectReference Include="../../src/Ledger/Mizan.Ledger.Api/Mizan.Ledger.Api.csproj" />
     <ProjectReference Include="../../src/Notifications/Mizan.Notifications/Mizan.Notifications.csproj" />

@@ -152,7 +152,7 @@ public sealed class DecidingTests(RiskApi api) : IClassFixture<RiskApi>
     private static Task<IReadOnlyList<WalletActivity>> RecordAsync(
         AsyncServiceScope scope, WalletInMessage from, WalletInMessage to, decimal amount) =>
         scope.ServiceProvider.GetRequiredService<IWalletRepository>().RecordAsync(
-            new Transfer(Guid.NewGuid(), amount, "TRY", Known(from), Known(to), Morning),
+            new Payment(Guid.NewGuid(), amount, "TRY", Known(from), Known(to), Morning),
             largeAmount: 10_000,
             almostLargeAmount: 9_000,
             Cancellation);

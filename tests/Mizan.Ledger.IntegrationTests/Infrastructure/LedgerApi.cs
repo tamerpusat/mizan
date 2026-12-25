@@ -23,11 +23,15 @@ public class LedgerApi(PostgresServer server, BrokerServer brokerServer) : WebAp
     /// <summary>What the other services hear from this one.</summary>
     public Listener Listener { get; private set; } = null!;
 
+    /// <summary>What the service hears that has to do with the bank.</summary>
+    public Listener Banking { get; private set; } = null!;
+
     public async ValueTask InitializeAsync()
     {
         ConnectionString = await server.CreateEmptyDatabaseAsync();
         _broker = await brokerServer.CreateBrokerAsync();
         Listener = new Listener(_broker, "notifications");
+        Banking = new Listener(_broker, "banking");
     }
 
     /// <summary>Registers a customer with a TRY wallet that holds the given balance.</summary>
