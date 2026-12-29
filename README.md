@@ -26,11 +26,12 @@ Open <http://localhost:8080> in two tabs and create an account in each. Every ta
 can send money from one to the other. The interface starts in Turkish. The switch to English is at the top.
 
 - Money comes from a test bank, and nobody is charged. On its payment page you can choose what goes wrong: it can decline the
-  payment, forget to report it or report it twice.
+  payment, forget to report it, or speak of money that never comes.
 - When you withdraw money, *Use an example* fills in an account at the same bank. If its number ends in `02` instead of `01`,
   the account is closed: `TR18 0099 9000 0000 0000 0000 02`. [The other numbers](src/TestBank/Mizan.TestBank/Habit.cs) make
   the bank lose its answer or repeat itself.
-- For the back office, sign in as `operator@mizan.local` with the password `operator-password`.
+- For the back office, sign in as `operator@mizan.local` with the password `operator-password`. *Ask the bank* compares the
+  ledger with the books of the bank at once. Otherwise that happens at night.
 - The API is documented at <http://localhost:8080/docs>.
 
 ## What could go wrong
@@ -48,13 +49,14 @@ can send money from one to the other. The interface starts in Turkish. The switc
 | A bank pays money out, and its answer gets lost | Nobody takes that for a no. The bank is asked again under the same reference, until it is certain what has become of the money | [`PayoutTests`](tests/Mizan.Banking.Tests/Payouts/PayoutTests.cs), [`withdrawals.feature`](e2e/src/test/resources/features/withdrawals.feature) |
 | Somebody says that they have paid, and has not | What the browser says does not count. Only the bank can say so, and it signs everything that it reports, together with the time | [`WebhookSignatureTests`](tests/Mizan.Banking.Tests/Infrastructure/WebhookSignatureTests.cs), [`ReportTests`](tests/Mizan.Banking.Tests/Payouts/ReportTests.cs) |
 | Somebody has paid, and nobody hears of it | The bank is asked about every payment that it has not reported. And however often it says so, the money is booked once | [`TopUpTests`](tests/Mizan.Banking.Tests/TopUps/TopUpTests.cs), [`adding_money.feature`](e2e/src/test/resources/features/adding_money.feature) |
+| The money in the ledger is not at the bank: it has never come, it was paid out twice, or somebody has written it into the database | Every night, the books of the bank are compared with the ledger, payment by payment. An operator decides about every difference | [`BankComparisonTests`](tests/Mizan.Ledger.IntegrationTests/Api/BankComparisonTests.cs), [`reconciliation.feature`](e2e/src/test/resources/features/reconciliation.feature) |
 | Somebody uses a wallet to hide where stolen money goes | A service looks at every payment for suspicious patterns. If it is urgent, the wallet is frozen at once, and an operator decides | [`FindingCasesTests`](tests/Mizan.Risk.Tests/Cases/FindingCasesTests.cs), [`risk.feature`](e2e/src/test/resources/features/risk.feature) |
 | Everybody pays at the same moment, and nobody gets an answer | An instance takes on only what it can finish soon, and asks the others at once to come back in a second | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [the load test](load/README.md) |
 
-And if something does go wrong one day, it will not go unnoticed. The back office adds up the whole ledger and
-compares it with every balance:
+And if something does go wrong one day, it will not go unnoticed. The back office adds up the whole ledger, and compares it
+with every balance and with the books of the bank:
 
-![The back office with the trial balance, a suspicious wallet and the transactions of another one](docs/images/back-office-en.png)
+![The back office with the trial balance, the books of the bank, a payment that never came, and a suspicious wallet](docs/images/back-office-en.png)
 
 ## How it is built
 
@@ -82,7 +84,7 @@ flowchart LR
 | [`Ledger`](src/Ledger) | The service that keeps the books: customers, wallets and payments |
 | [`Notifications`](src/Notifications) | The service that tells customers what has happened to their money |
 | [`Risk`](src/Risk) | The service that looks for suspicious wallets |
-| [`Banking`](src/Banking) | The service that talks to the bank: about money that customers have paid, and about money that they want back |
+| [`Banking`](src/Banking) | The service that talks to the bank: about money that comes, about money that goes, and every night about what the bank has booked |
 | [`TestBank`](src/TestBank) | A bank for development and tests, which can also lose answers, repeat itself and refuse. It is no part of the product |
 | [`BuildingBlocks`](src/BuildingBlocks) | What every service needs and nobody should write twice: the pipeline around the use cases, transactions, migrations, messages, tokens, measurements |
 
@@ -115,7 +117,7 @@ So a handler contains its use case and nothing else. A good place to start readi
 [`TransferMoneyHandler`](src/Ledger/Mizan.Ledger.Application/Payments/TransferMoney/TransferMoneyHandler.cs).
 
 Why it is built like this, what the alternatives were and what it costs is written down in
-[eighteen short records](docs/adr/README.md).
+[nineteen short records](docs/adr/README.md).
 
 ## What it is doing right now
 
@@ -129,7 +131,7 @@ and leads to its trace: statement by statement and from service to service, up t
 
 ![The trace of a payment that was answered after 4 ms. The news about it and the search for suspicious wallets are done after 10 ms](docs/images/trace.png)
 
-Eleven alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
+Thirteen alerts watch over it, each with a chapter in the [runbook](docs/runbook.md) that says what to do. The measuring
 is done with OpenTelemetry, so any other product can take the place of Grafana.
 
 ## How much it can take
@@ -150,17 +152,17 @@ The first version was a single application. Now there are five, and one of them 
 also says what that costs. This is what the dashboard looks like while the load goes up, until some requests are turned
 away:
 
-![The dashboard while the load goes up. In the last minute there were 208 payments per second, and 95 % of them took less than 85 ms. Some requests are turned away now, and the news begins to wait](docs/images/dashboard.png)
+![The dashboard while the load goes up. In the last minute there were 217 payments per second, and 95 % of them took less than 72 ms. Some requests are turned away now, and the news begins to wait](docs/images/dashboard.png)
 
 ## Tests
 
 | Tests | How many | They need |
 |---|---|---|
-| Unit tests | 174 | nothing |
+| Unit tests | 209 | nothing |
 | Architecture tests, which keep services and layers apart | 39 | nothing |
-| Tests of the gateway | 18 | nothing |
-| Integration tests with a real PostgreSQL and a real RabbitMQ | 210 | Docker |
-| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 71 | Docker and Java 21 |
+| Tests of the gateway | 19 | nothing |
+| Integration tests with a real PostgreSQL and a real RabbitMQ | 245 | Docker |
+| End-to-end scenarios, in Chrome and Firefox, in Turkish and English | 74 | Docker and Java 21 |
 
 With the .NET 10 SDK, this runs the first four:
 
@@ -179,7 +181,7 @@ The databases and the broker can stay in containers while the services run in yo
 line:
 
 ```bash
-docker compose up --wait ledger-db notifications-db risk-db banking-db broker
+docker compose up --wait ledger-db notifications-db risk-db banking-db test-bank-db broker
 ```
 
 Then start `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk`, `Mizan.Banking`, `Mizan.TestBank` and

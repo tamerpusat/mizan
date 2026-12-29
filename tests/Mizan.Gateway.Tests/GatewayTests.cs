@@ -38,6 +38,7 @@ public sealed class GatewayTests(EchoService service) : IAsyncDisposable
     [InlineData("/api/v1/notifications", "notifications")]
     [InlineData("/api/v1/risk/cases", "risk")]
     [InlineData("/api/v1/top-ups", "banking")]
+    [InlineData("/api/v1/bank/statement", "banking")]
     [InlineData("/webhooks/bank", "banking")]
     public async Task Every_request_gets_to_the_service_that_is_in_charge(string path, string name)
     {

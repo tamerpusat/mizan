@@ -1,5 +1,6 @@
 using Mizan.Banking.Application;
 using Mizan.Banking.Application.Payouts;
+using Mizan.Banking.Application.Statements;
 using Mizan.Banking.Application.TopUps;
 using Mizan.Workers;
 
@@ -38,3 +39,6 @@ internal sealed class PayoutWorker(IServiceScopeFactory scopes, ILogger<PayoutWo
 
 internal sealed class TopUpWorker(IServiceScopeFactory scopes, ILogger<TopUpWorker> logger)
     : DeskWorker<TopUpDesk>(scopes, logger);
+
+internal sealed class StatementWorker(IServiceScopeFactory scopes, ILogger<StatementWorker> logger)
+    : DeskWorker<StatementDesk>(scopes, logger);

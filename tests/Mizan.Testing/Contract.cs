@@ -39,11 +39,19 @@ public sealed class Contract(string receiver, string sender)
 
     public static IMatcher Amount(decimal example) => Match.Number(example);
 
+    public static IMatcher Count(int example) => Match.Integer(example);
+
     public static IMatcher Currency(string example) => Match.Regex(example, "^[A-Z]{3}$");
 
     public static IMatcher Id(Guid example) => Match.Regex(example.ToString(), "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
 
     public static IMatcher Text(string example) => Match.Type(example);
+
+    public static IMatcher Time(DateTimeOffset example) =>
+        Match.Regex($"{example:O}", @"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$");
+
+    /// <summary>A list of any length that is not empty, in which everything looks like the example.</summary>
+    public static IMatcher ListOf(object example) => Match.MinType(example, 1);
 
     /// <summary>Writes down what is needed of a message.</summary>
     /// <param name="occasion">When the message is sent.</param>

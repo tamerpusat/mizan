@@ -1,7 +1,10 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Xml;
 using Mizan.Banking.Domain;
 using Mizan.Banking.Domain.Payouts;
+using Mizan.Banking.Domain.Statements;
 using Mizan.Banking.Domain.TopUps;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
@@ -12,7 +15,7 @@ namespace Mizan.Banking.Infrastructure;
 internal sealed partial class BankClient(HttpClient http, ILogger<BankClient> logger) : IBank
 {
     public Task<BankAnswer> OrderAsync(TransferOrder order, CancellationToken cancellationToken) => AskAsync(
-        order.Reference,
+        $"{order.Reference}",
         () => http.PostAsJsonAsync(
             "v1/transfers",
             new Request(order.Reference, order.Amount, order.Currency, order.Iban, order.RecipientName),
@@ -29,7 +32,7 @@ internal sealed partial class BankClient(HttpClient http, ILogger<BankClient> lo
         cancellationToken);
 
     public Task<PaymentState> FindPaymentAsync(Guid reference, CancellationToken cancellationToken) => AskAsync(
-        reference,
+        $"{reference}",
         () => http.GetAsync(new Uri($"v1/payments/{reference}", UriKind.Relative), cancellationToken),
         async response => response.StatusCode switch
         {
@@ -42,8 +45,20 @@ internal sealed partial class BankClient(HttpClient http, ILogger<BankClient> lo
         },
         cancellationToken);
 
+    public Task<IReadOnlyList<AccountStatement>> GetStatementsAsync(DateOnly day, CancellationToken cancellationToken)
+    {
+        var date = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        return AskAsync(
+            date,
+            () => http.GetAsync(new Uri($"v1/statements/{date}", UriKind.Relative), cancellationToken),
+            async response => response.StatusCode == HttpStatusCode.OK
+                ? await StatementReader.ReadAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken)
+                : throw Unexpected(response.StatusCode),
+            cancellationToken);
+    }
+
     private async Task<T> AskAsync<T>(
-        Guid reference,
+        string about,
         Func<Task<HttpResponseMessage>> ask,
         Func<HttpResponseMessage, Task<T>> understand,
         CancellationToken cancellationToken)
@@ -54,10 +69,11 @@ internal sealed partial class BankClient(HttpClient http, ILogger<BankClient> lo
             return await understand(response);
         }
         catch (Exception exception) when (
-            exception is HttpRequestException or JsonException or TimeoutRejectedException or BrokenCircuitException
+            exception is HttpRequestException or TimeoutRejectedException or BrokenCircuitException
+                or JsonException or XmlException or FormatException
             || (exception is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            LogNoAnswer(exception, reference);
+            LogNoAnswer(exception, about);
             throw new BankUnavailableException("The bank has not given a usable answer.", exception);
         }
     }
@@ -93,8 +109,8 @@ internal sealed partial class BankClient(HttpClient http, ILogger<BankClient> lo
     private static async Task<Response> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
         await response.Content.ReadFromJsonAsync<Response>(cancellationToken) ?? throw new JsonException("The answer is empty.");
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The bank gave no answer about {Reference}. It will be asked again")]
-    private partial void LogNoAnswer(Exception exception, Guid reference);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The bank gave no answer about {Matter}. It will be asked again")]
+    private partial void LogNoAnswer(Exception exception, string matter);
 
     private sealed record Request(Guid Reference, decimal Amount, string Currency, string Iban, string Name);
 

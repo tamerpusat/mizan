@@ -23,6 +23,18 @@ public sealed class EventPublisherTests
     }
 
     [Fact]
+    public void A_deposit_that_is_taken_back()
+    {
+        var house = Settlement();
+        var deposit = Deposit(house, _ayse, 250);
+
+        var taken = LedgerTransaction
+            .TakeBack(deposit, MissingAtBank(deposit), house, _ayse, "It has never come", Actor, Now).Value;
+
+        PublishedFor(taken).ShouldBe(new DepositTakenBackMessage(taken.Id, 250, "TRY", Told(_ayse)));
+    }
+
+    [Fact]
     public void A_transfer()
     {
         var transfer = Transfer(_ayse, _baris, 40).Value;

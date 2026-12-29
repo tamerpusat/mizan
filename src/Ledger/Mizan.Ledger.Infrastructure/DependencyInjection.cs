@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Mizan.Ledger.Application.Auth;
 using Mizan.Ledger.Application.Messages;
+using Mizan.Ledger.Infrastructure.Bank;
 using Mizan.Ledger.Infrastructure.Security;
 using Mizan.Messaging;
 
@@ -26,6 +28,13 @@ public static class DependencyInjection
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .Configure<TokenSigningKey>((options, key) =>
                 options.TokenValidationParameters.IssuerSigningKey = key.PublicKey);
+
+        services.AddOptions<BankOptions>()
+            .BindConfiguration(BankOptions.Section)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton(provider =>
+            new ClockTolerance(provider.GetRequiredService<IOptions<BankOptions>>().Value.ClockTolerance));
 
         // One at a time: every message is about a wallet that its owner may want to use at the same moment.
         services.AddMessaging("ledger", brokerConnectionString)

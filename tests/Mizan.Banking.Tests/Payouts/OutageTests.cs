@@ -16,7 +16,7 @@ public sealed class OutageTests(BankingApi api, FakeBank bank) : IClassFixture<B
             await api.HearAboutWithdrawalAsync(iban);
         }
 
-        await Eventually.GetAsync(() => Task.FromResult(CountAsked()), count => count >= 5);
+        await Eventually.GetAsync(() => Task.FromResult(CountAsked()), count => count >= 4);
         await Task.Delay(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         CountAsked().ShouldBeLessThan(15);

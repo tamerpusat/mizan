@@ -39,8 +39,21 @@ internal static class Sql
         public static readonly string InsertTransaction = Folder.Read("Ledger.InsertTransaction");
     }
 
+    internal static class Bank
+    {
+        public static readonly string CloseBooks = Folder.Read("Bank.CloseBooks");
+        public static readonly string FindDifference = Folder.Read("Bank.FindDifference");
+        public static readonly string GetAgreement = Folder.Read("Bank.GetAgreement");
+        public static readonly string InsertExplanation = Folder.Read("Bank.InsertExplanation");
+        public static readonly string MarkKnown = Folder.Read("Bank.MarkKnown");
+        public static readonly string RecordLines = Folder.Read("Bank.RecordLines");
+        public static readonly string RememberNewest = Folder.Read("Bank.RememberNewest");
+    }
+
     internal static class Operations
     {
+        public static readonly string GetBankAccounts = Folder.Read("Operations.GetBankAccounts");
+        public static readonly string GetBankDifferences = Folder.Read("Operations.GetBankDifferences");
         public static readonly string GetRecentTransactions = Folder.Read("Operations.GetRecentTransactions");
         public static readonly string GetTransactionsOfWallet = Folder.Read("Operations.GetTransactionsOfWallet");
         public static readonly string GetTrialBalance = Folder.Read("Operations.GetTrialBalance");

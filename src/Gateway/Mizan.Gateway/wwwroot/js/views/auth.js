@@ -89,5 +89,5 @@ function exampleBooking() {
         h('tbody', {}, entries.map(([account, purpose, amount]) =>
           h('tr', {}, h('td', {}, account), h('td', {}, purpose), amountCell(amount)))),
         h('tfoot', {}, h('tr', {}, h('th', { scope: 'row', colspan: '2' }, t('sum')), amountCell(0))))),
-      stamp(true)));
+      stamp(true, t('stamp.balanced'))));
 }

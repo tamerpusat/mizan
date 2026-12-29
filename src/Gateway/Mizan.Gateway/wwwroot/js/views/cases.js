@@ -27,7 +27,7 @@ export function casesSection() {
   paper.hidden = true;
   live.refresh();
 
-  const element = h('section', { class: 'cases' },
+  const element = h('section', { class: 'cases to-decide' },
     h('h2', {}, t('cases.title')), live.notice, formMessage('case-message'), empty, paper);
 
   // The line of the case disappears together with everything that is in it, so the outcome is told above.

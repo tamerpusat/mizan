@@ -6,6 +6,104 @@
     {
       "contents": {
         "content": {
+          "currency": "GBP",
+          "lines": [
+            {
+              "amount": 250.75,
+              "bookedAt": "2026-01-15T09:30:00.0000000+00:00",
+              "id": "01a2ad7e259c7dedaf2c9fd59077e5dd",
+              "reference": "70b0b000-0000-4000-8000-000000000018"
+            }
+          ],
+          "linesInAll": 1,
+          "until": "2100-01-01T00:00:00.0000000+00:00"
+        },
+        "contentType": "application/json",
+        "encoded": false
+      },
+      "description": "a statement of the bank",
+      "matchingRules": {
+        "body": {
+          "$.currency": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[A-Z]{3}$"
+              }
+            ]
+          },
+          "$.lines": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type",
+                "min": 1
+              }
+            ]
+          },
+          "$.linesInAll": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "integer"
+              }
+            ]
+          },
+          "$.lines[*].amount": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          },
+          "$.lines[*].bookedAt": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+              }
+            ]
+          },
+          "$.lines[*].id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.lines[*].reference": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
+              }
+            ]
+          },
+          "$.until": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "regex",
+                "regex": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "name": "ledger.commands.record-statement.v1"
+      },
+      "pending": false,
+      "type": "Asynchronous/Messages"
+    },
+    {
+      "contents": {
+        "content": {
           "reason": "AccountClosed",
           "transactionId": "71d4a000-0000-4000-8000-000000000006"
         },

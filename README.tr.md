@@ -26,11 +26,12 @@ var, yani birinden diğerine para gönderebilirsiniz. Arayüz Türkçe açılıy
 geçiyor.
 
 - Para, bir deneme bankasından geliyor; kimsenin hesabından para çekilmiyor. Ödeme sayfasında neyin ters gideceğini
-  seçebilirsiniz: banka ödemeyi reddedebiliyor, bildirmeyi unutabiliyor ya da iki kez bildirebiliyor.
+  seçebilirsiniz: banka ödemeyi reddedebiliyor, bildirmeyi unutabiliyor ya da hiç gelmeyecek bir paradan söz edebiliyor.
 - Para çekerken *Örnek hesabı kullan* bağlantısı, aynı bankadaki bir hesabı yazıyor. Numara `01` yerine `02` ile
   biterse hesap kapalı oluyor: `TR18 0099 9000 0000 0000 0000 02`. [Diğer numaralarda](src/TestBank/Mizan.TestBank/Habit.cs)
   bankanın yanıtı kayboluyor ya da banka aynı şeyi iki kez söylüyor.
-- Yönetim ekranı için `operator@mizan.local` adresi ve `operator-password` parolasıyla giriş yapın.
+- Yönetim ekranı için `operator@mizan.local` adresi ve `operator-password` parolasıyla giriş yapın. *Bankaya sor* düğmesi
+  defteri bankanın kayıtlarıyla hemen karşılaştırıyor. Normalde bu her gece kendiliğinden oluyor.
 - API belgeleri: <http://localhost:8080/docs>
 
 ## Neler ters gidebilirdi?
@@ -48,13 +49,14 @@ geçiyor.
 | Banka parayı öder ama yanıtı kaybolur | Kimse bunu "ödenmedi" saymıyor. Paraya ne olduğu kesinleşene kadar bankaya aynı referansla yeniden soruluyor | [`PayoutTests`](tests/Mizan.Banking.Tests/Payouts/PayoutTests.cs), [`withdrawals.feature`](e2e/src/test/resources/features/withdrawals.feature) |
 | Biri ödemediği hâlde ödediğini söyler | Tarayıcının dediği sayılmıyor. Bunu yalnız banka söyleyebiliyor ve gönderdiği her bildirimi saatiyle birlikte imzalıyor | [`WebhookSignatureTests`](tests/Mizan.Banking.Tests/Infrastructure/WebhookSignatureTests.cs), [`ReportTests`](tests/Mizan.Banking.Tests/Payouts/ReportTests.cs) |
 | Biri öder ama kimsenin haberi olmaz | Bildirilmeyen her ödeme bankaya soruluyor. Banka kaç kez söylerse söylesin para bir kez yazılıyor | [`TopUpTests`](tests/Mizan.Banking.Tests/TopUps/TopUpTests.cs), [`adding_money.feature`](e2e/src/test/resources/features/adding_money.feature) |
+| Defterdeki para bankada yoktur: hiç gelmemiştir, iki kez ödenmiştir ya da biri onu veritabanına elle yazmıştır | Her gece bankanın kayıtları defterle ödeme ödeme karşılaştırılıyor. Her farka bir operatör karar veriyor | [`BankComparisonTests`](tests/Mizan.Ledger.IntegrationTests/Api/BankComparisonTests.cs), [`reconciliation.feature`](e2e/src/test/resources/features/reconciliation.feature) |
 | Biri, çalıntı paranın izini kaybettirmek için bir cüzdan kullanır | Bir servis her ödemede şüpheli kalıplar arıyor. Acil durumda cüzdan hemen donduruluyor, kararı bir operatör veriyor | [`FindingCasesTests`](tests/Mizan.Risk.Tests/Cases/FindingCasesTests.cs), [`risk.feature`](e2e/src/test/resources/features/risk.feature) |
 | Herkes aynı anda ödeme yapar ve kimse yanıt alamaz | Uygulama yalnızca kısa sürede bitirebileceği kadar işi alıyor, diğerlerine hemen "bir saniye sonra yeniden dene" diyor | [`OverloadTests`](tests/Mizan.Ledger.IntegrationTests/Api/OverloadTests.cs), [yük testi](load/README.md) |
 
-Bir gün yine de bir şey ters giderse gözden kaçmaz. Yönetim ekranı bütün defteri toplayıp her bakiyeyle
-karşılaştırıyor:
+Bir gün yine de bir şey ters giderse gözden kaçmaz. Yönetim ekranı bütün defteri toplayıp hem her bakiyeyle hem de bankanın
+kayıtlarıyla karşılaştırıyor:
 
-![Mizanı, şüpheli bir cüzdanı ve başka bir cüzdanın işlemlerini gösteren yönetim ekranı](docs/images/back-office-tr.png)
+![Mizanı, bankanın kayıtlarını, hiç gelmeyen bir ödemeyi ve şüpheli bir cüzdanı gösteren yönetim ekranı](docs/images/back-office-tr.png)
 
 ## Mimari
 
@@ -82,7 +84,7 @@ flowchart LR
 | [`Ledger`](src/Ledger) | Defteri tutan servis: müşteriler, cüzdanlar, ödemeler |
 | [`Notifications`](src/Notifications) | Müşterilere paralarına ne olduğunu haber veren servis |
 | [`Risk`](src/Risk) | Şüpheli cüzdanları arayan servis |
-| [`Banking`](src/Banking) | Bankayla konuşan servis: müşterilerin ödediği ve geri istediği para için |
+| [`Banking`](src/Banking) | Bankayla konuşan servis: gelen para, giden para ve her gece bankanın neyi deftere geçirdiği için |
 | [`TestBank`](src/TestBank) | Geliştirme ve testler için bir banka. Yanıtını kaybedebiliyor, aynı şeyi iki kez söyleyebiliyor, ödemeyi reddedebiliyor. Ürünün parçası değil |
 | [`BuildingBlocks`](src/BuildingBlocks) | Her servisin ihtiyaç duyduğu ve iki kez yazılmaması gereken her şey: kullanım senaryolarını saran pipeline, transaction yönetimi, migration'lar, mesajlaşma, token'lar, ölçümler |
 
@@ -116,7 +118,7 @@ Bu yüzden bir handler'da yalnızca kendi işi var. Koda
 bir fikir.
 
 Neden böyle yapıldığı, başka hangi yolların olduğu ve seçilen yolun bedeli
-[on sekiz kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
+[on dokuz kısa karar kaydında](docs/adr/README.md) yazılı (İngilizce).
 
 ## Şu anda ne yapıyor?
 
@@ -130,7 +132,7 @@ reddedildiğini ve haberlerin ne kadar geciktiğini gösteriyor. *How long a pay
 
 ![4 ms içinde yanıtlanan bir ödemenin izi. Alıcısına giden haber ve şüphe taraması 10 ms sonunda bitiyor](docs/images/trace.png)
 
-On bir alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
+On üç alarm nöbet tutuyor. Her birinin [müdahale rehberinde](docs/runbook.md) (İngilizce) ne yapılacağını anlatan bir
 bölümü var. Ölçümler OpenTelemetry ile yapılıyor, yani Grafana'nın yerine başka herhangi bir ürün de geçebilir.
 
 ## Ne kadar yük kaldırıyor?
@@ -150,17 +152,17 @@ Bütün iş dört işlemci çekirdeğine düştü: servislerin hepsi, veritabanl
 İlk sürüm tek bir uygulamaydı. Şimdi beş uygulama var ve biri şüpheli cüzdanları arıyor. Bunun neye mal olduğu da aynı
 kayıtta yazılı. Yük, bazı istekler geri çevrilene kadar artarken pano böyle görünüyor:
 
-![Yük artarken pano: son bir dakikada saniyede 208 ödeme yapıldı, %95'i 85 ms'den kısa sürdü. Bazı istekler artık geri çevriliyor, bildirimler sıraya girmeye başlıyor](docs/images/dashboard.png)
+![Yük artarken pano: son bir dakikada saniyede 217 ödeme yapıldı, %95'i 72 ms'den kısa sürdü. Bazı istekler artık geri çevriliyor, bildirimler sıraya girmeye başlıyor](docs/images/dashboard.png)
 
 ## Testler
 
 | Testler | Sayısı | Gerekenler |
 |---|---|---|
-| Birim testleri | 174 | hiçbir şey |
+| Birim testleri | 209 | hiçbir şey |
 | Servisleri ve katmanları birbirinden ayrı tutan mimari testleri | 39 | hiçbir şey |
-| Gateway testleri | 18 | hiçbir şey |
-| Gerçek PostgreSQL ve RabbitMQ ile entegrasyon testleri | 210 | Docker |
-| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 71 | Docker ve Java 21 |
+| Gateway testleri | 19 | hiçbir şey |
+| Gerçek PostgreSQL ve RabbitMQ ile entegrasyon testleri | 245 | Docker |
+| Uçtan uca senaryolar; Chrome ve Firefox'ta, Türkçe ve İngilizce | 74 | Docker ve Java 21 |
 
 İlk dördünü .NET 10 SDK ile şu komut çalıştırıyor:
 
@@ -179,7 +181,7 @@ Veritabanları ve RabbitMQ konteynerlerde kalırken servisleri editörünüzde �
 durdurabilirsiniz:
 
 ```bash
-docker compose up --wait ledger-db notifications-db risk-db banking-db broker
+docker compose up --wait ledger-db notifications-db risk-db banking-db test-bank-db broker
 ```
 
 Ardından `Mizan.Ledger.Api`, `Mizan.Notifications`, `Mizan.Risk`, `Mizan.Banking`, `Mizan.TestBank` ve `Mizan.Gateway`

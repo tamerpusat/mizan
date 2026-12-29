@@ -61,6 +61,7 @@ Feature: Screens
 
   Scenario Outline: The back office, on a <device>
     Given the operator uses a <device>
+    And the operator always sees the same books of the bank
     And the operator always sees the same suspicious wallets
     And Ayşe has a wallet with 500.00 TRY
     And Barış has a TRY wallet
@@ -68,6 +69,7 @@ Feature: Screens
     When the operator looks up the TRY wallet of Barış
     Then the operator only sees the payment "Concert"
     And the operator sees the stamp "Balanced"
+    And the operator sees the stamp "Differs" on the books of the bank
     And the screen of the operator is accessible
     And the screen of the operator looks like the approved picture "back-office-<device>"
 

@@ -146,6 +146,49 @@ bank again and again, always under the same reference, so the bank cannot pay tw
    VALUES (gen_random_uuid(), 'bank.events.transfer-rejected.v1', '{"reference": "THE ID"}', now(), now(), now());
    ```
 
+## BankDisagrees
+
+For ten minutes, the bank has not said the same as the ledger about a payment, and nobody has explained it. Nothing is
+stopped because of that. Sign in to the application as an operator: *Bank reconciliation* shows which payments it is about, and
+under which reference the bank knows them. What there is to do depends on what is different.
+
+1. **The bank does not have this money.** Somebody can spend money that has never come, or that the bank had to give back.
+   Ask the bank. If it is not going to get the money, *Take it back*, and the customer is told. If they have already spent it,
+   that is refused. Then freeze the wallet, and find out how to get the money from them.
+2. **This money has come to the bank, but it is not in the ledger.** If it belongs to a customer, the service *banking* has
+   seen it on the statement as well, and has had it booked. If that has failed, there is another alert, and
+   [MessagesWereGivenUp](#messagesweregivenup) says what to do. If it does not belong to a customer, somebody has sent it by
+   mistake.
+3. **This money has left the bank, but the ledger does not know about it.** Either it is a fee, or the bank has paid out a
+   withdrawal that it had refused before, and the customer has got the money twice.
+4. **The bank has not paid this money out**, although it has said so. The customer is still waiting for it.
+5. **The bank has booked another amount.** Most of the time it has done the same thing twice.
+
+If there is nothing to correct here, write down with *Explain* what you have found out. The alert ends, and whoever comes next
+need not begin again. The difference stays in the list for as long as there is one, and the alert comes back if the amounts
+change.
+
+## NoStatementFromTheBank
+
+For more than a day, nobody has compared the ledger with the books of the bank. The payments go on, but if something was wrong
+with them, nobody would see it.
+
+1. Sign in as an operator and choose *Ask the bank*. If it answers, everything is fine again, and all the nights that were
+   missed have been made up for.
+2. If it does not, the log says why: `docker compose logs banking | grep "gave no answer about 20"`. If it mentions *lines*,
+   there is something wrong with the statement. Ask the bank to make a new one, because nobody can work with this one.
+   Everything else is as with [MoneyIsStuck](#moneyisstuck).
+3. If the bank has answered, but the page still says something else, a part of the statement has not arrived in the ledger. It
+   does not compare anything before it has all of the lines. Its database says how many there are, and how many there should be:
+
+   ```sql
+   SELECT currency, lines, newest_lines FROM bank_accounts WHERE lines <> newest_lines;
+   ```
+
+   If there are too few, a message is still waiting, or was given up. Go on with
+   [MessagesAreNotHandled](#messagesarenothandled) or [MessagesWereGivenUp](#messagesweregivenup), and the comparison goes on
+   by itself. If there are too many, the bank has taken a line back that it had booked before. Ask which one it is.
+
 ## ConnectionsRunOut
 
 An instance has used more than 90% of its database connections for two minutes. When all are in use, requests

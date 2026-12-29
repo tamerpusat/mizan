@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using Mizan.Banking.Application.Messages;
 using Mizan.Banking.Application.TopUps.StartTopUp;
+using Mizan.Banking.Tests.Statements;
 
 namespace Mizan.Banking.Tests;
 
@@ -18,6 +19,10 @@ public sealed class ContractTests(BankingApi api, FakeBank bank) : IClassFixture
         var started = await api.StartTopUpAsync(await api.HearAboutWalletAsync(), 250.75m);
         var topUp = (await started.Content.ReadFromJsonAsync<StartedTopUp>(TestContext.Current.CancellationToken))!;
         await api.ReportAsync("payment.succeeded", new { reference = topUp.Id });
+        var statement = Camt053.Write(DateTimeOffset.UtcNow, [new Camt053.Entry(250.75m, $"{topUp.Id:N}")]);
+        bank.WillAnswer(api.BankKey, FakeBank.Write(HttpStatusCode.OK, statement));
+        await api.CreateClientFor(Guid.NewGuid(), role: "Operator")
+            .PostAsync("/api/v1/bank/statement", content: null, TestContext.Current.CancellationToken);
 
         Contract.ShouldBeKeptBy("banking", new Dictionary<string, ReceivedMessage>
         {
@@ -27,6 +32,8 @@ public sealed class ContractTests(BankingApi api, FakeBank bank) : IClassFixture
                 await HearAsync<ReturnWithdrawal>(command => command.TransactionId == returned),
             ["money that has arrived"] =
                 await HearAsync<DepositMoney>(command => command.TopUpId == topUp.Id),
+            ["a statement of the bank"] =
+                await HearAsync<RecordStatement>(_ => true),
         });
 
         Task<ReceivedMessage> HearAsync<T>(Func<T, bool> matches) => api.Ledger.HearAsWrittenAsync(matches);

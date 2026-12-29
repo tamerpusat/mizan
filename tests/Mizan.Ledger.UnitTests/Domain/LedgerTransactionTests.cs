@@ -1,3 +1,4 @@
+using Mizan.Ledger.Domain.Bank;
 using Mizan.Ledger.Domain.Transactions;
 using Mizan.Ledger.Domain.Wallets;
 using static Mizan.Ledger.UnitTests.Domain.TestData;
@@ -275,6 +276,53 @@ public sealed class LedgerTransactionTests
     }
 
     [Fact]
+    public void Money_that_the_bank_does_not_have_leaves_the_wallet_again()
+    {
+        var settlement = Settlement();
+        var wallet = WalletWith(40);
+        var deposit = Deposit(settlement, wallet, 60);
+        wallet.Freeze(Now);
+
+        var taken = LedgerTransaction
+            .TakeBack(deposit, MissingAtBank(deposit), settlement, wallet, "It has never come", Actor, Now).Value;
+
+        wallet.Balance.ShouldBe(Lira(40));
+        (taken.Type, taken.FollowUpOf, taken.Description).ShouldBe((TransactionType.Reversal, deposit.Id, "It has never come"));
+    }
+
+    /// <summary>To take back what is there after all would mean to keep it for ourselves.</summary>
+    [Fact]
+    public void Only_a_statement_of_the_bank_can_prove_that_money_is_missing()
+    {
+        var settlement = Settlement();
+        var wallet = WalletWith(0);
+        var deposit = Deposit(settlement, wallet, 60);
+        BankDifference?[] noProof =
+        [
+            null,
+            MissingAtBank(Deposit(settlement, wallet, 60)),
+            new(deposit.Id, AtBank: Lira(10), InLedger: Lira(60)),
+            new(deposit.Id, AtBank: Lira(120), InLedger: Lira(60)),
+        ];
+
+        foreach (var difference in noProof)
+        {
+            LedgerTransaction.TakeBack(deposit, difference, settlement, wallet, "Mistake", Actor, Now)
+                .Error.ShouldBe(BankErrors.NotMissing, $"{difference}");
+        }
+    }
+
+    [Fact]
+    public void Nothing_but_a_deposit_can_be_taken_back()
+    {
+        var (ayse, baris) = (WalletWith(100), WalletWith(0));
+        var transfer = Transfer(ayse, baris, 60).Value;
+
+        LedgerTransaction.TakeBack(transfer, MissingAtBank(transfer), Settlement(), baris, "Mistake", Actor, Now)
+            .Error.ShouldBe(LedgerErrors.NotReversible);
+    }
+
+    [Fact]
     public void A_stored_transaction_that_does_not_balance_cannot_be_loaded()
     {
         LedgerEntry[] entries =
@@ -301,6 +349,7 @@ public sealed class LedgerTransactionTests
         var house = House();
         var wallets = Enumerable.Range(0, 6).Select(_ => WalletWith(0, dailyLimit: 1_000_000)).ToList();
         var ledger = new List<LedgerTransaction>();
+        var deposits = new List<LedgerTransaction>();
         var onTheirWay = new List<(LedgerTransaction Withdrawal, Wallet From)>();
         var refused = 0;
 
@@ -315,6 +364,7 @@ public sealed class LedgerTransactionTests
                 < 6 => Deposit(house.Settlement, wallet, amount),
                 < 14 => Transfer(wallet, other, amount),
                 < 16 => Withdraw(wallet, house, amount),
+                < 17 when deposits.Count > 0 => TakeBack(random.Next(deposits.Count)),
                 < 18 when onTheirWay.Count > 0 => Finish(random.Next(onTheirWay.Count), isPaidOut: random.Next(2) == 0),
                 _ when ledger.Count > 0 => LedgerTransaction.Reverse(
                     ledger[random.Next(ledger.Count)], wallets, "Random", Actor, Now),
@@ -327,6 +377,11 @@ public sealed class LedgerTransactionTests
                 if (result.Value.Type == TransactionType.Withdrawal)
                 {
                     onTheirWay.Add((result.Value, wallet));
+                }
+
+                if (result.Value.Type == TransactionType.Deposit)
+                {
+                    deposits.Add(result.Value);
                 }
             }
             else
@@ -352,6 +407,16 @@ public sealed class LedgerTransactionTests
 
         decimal SumOf(LedgerAccount account) =>
             entries.Where(entry => entry.AccountId == account.Id).Sum(entry => entry.Amount.Amount);
+
+        // That can be refused, if the money has already been spent.
+        Result<LedgerTransaction> TakeBack(int index)
+        {
+            var deposit = deposits[index];
+            deposits.RemoveAt(index);
+            var owner = wallets.Single(wallet => deposit.Entries.Any(entry => entry.AccountId == wallet.Id));
+            return LedgerTransaction.TakeBack(
+                deposit, MissingAtBank(deposit), house.Settlement, owner, "Random", Actor, Now);
+        }
 
         LedgerTransaction Finish(int index, bool isPaidOut)
         {

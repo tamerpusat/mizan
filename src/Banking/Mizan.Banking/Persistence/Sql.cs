@@ -16,6 +16,15 @@ internal static class Sql
         public static readonly string Update = Folder.Read("Payouts.Update");
     }
 
+    internal static class Statements
+    {
+        public static readonly string ClaimNext = Folder.Read("Statements.ClaimNext");
+        public static readonly string FindUnreported = Folder.Read("Statements.FindUnreported");
+        public static readonly string GetCurrentForUpdate = Folder.Read("Statements.GetCurrentForUpdate");
+        public static readonly string InsertDay = Folder.Read("Statements.InsertDay");
+        public static readonly string UpdateDay = Folder.Read("Statements.UpdateDay");
+    }
+
     internal static class TopUps
     {
         public static readonly string ClaimNext = Folder.Read("TopUps.ClaimNext");

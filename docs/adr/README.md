@@ -22,3 +22,4 @@ Each record says what was decided, why, what else was possible, and what it cost
 | [0016](0016-suspicious-wallets.md) | Look for suspicious wallets right after the payment, and let people decide |
 | [0017](0017-money-for-a-bank.md) | Write down what a bank has to pay, and ask until it is certain |
 | [0018](0018-paying-at-the-bank.md) | Let customers pay on the page of the bank, and believe only the bank |
+| [0019](0019-the-books-of-the-bank.md) | Compare the ledger with the books of the bank every night |

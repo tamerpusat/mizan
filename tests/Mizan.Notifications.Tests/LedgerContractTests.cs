@@ -32,6 +32,19 @@ public sealed class LedgerContractTests(NotificationsApi api) : IClassFixture<No
     }
 
     [Fact]
+    public async Task A_deposit_that_is_taken_back_is_told_to_the_owner_of_the_wallet()
+    {
+        await ReceiveAsync<DepositTakenBack>("a deposit that is taken back", new
+        {
+            amount = Amount(70),
+            currency = Currency("TRY"),
+            from = new { ownerId = Id(Ayse) },
+        });
+
+        await ShouldBeToldAsync(Ayse, NotificationKind.DepositTakenBack, 70);
+    }
+
+    [Fact]
     public async Task A_transfer_is_told_to_the_recipient_with_the_name_of_the_sender()
     {
         await ReceiveAsync<MoneyTransferred>("a transfer", new

@@ -75,8 +75,12 @@ public final class MizanApi {
                         .paymentPage());
     }
 
-    /** Clicks on "pay", as far as the bank can tell. */
-    public void payAtBank(String paymentPage) {
+    /**
+     * Clicks on "pay", as far as the bank can tell.
+     *
+     * @param habit what the bank does with the payment, by the name that the test bank has for it
+     */
+    public void payAtBank(String paymentPage, String habit) {
         given(anonymous)
                 .filter(new AllureRestAssured())
                 .contentType(ContentType.URLENC)
@@ -85,6 +89,7 @@ public final class MizanApi {
                 .redirects()
                 .follow(false)
                 .formParam("decision", "pay")
+                .formParam("habit", habit)
                 .post(paymentPage)
                 .then()
                 .statusCode(302);

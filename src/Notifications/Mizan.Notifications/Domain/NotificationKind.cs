@@ -2,6 +2,7 @@ namespace Mizan.Notifications.Domain;
 
 internal enum NotificationKind
 {
+    DepositTakenBack,
     MoneyAdded,
     MoneyNotPaidOut,
     MoneyPaidOut,

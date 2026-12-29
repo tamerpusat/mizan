@@ -196,7 +196,23 @@ services:
       - "127.0.0.1:8090:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Journal: Host=test-bank-db;Database=bank;Username=bank;Password=bank;Gss Encryption Mode=Disable
       Bank__ReportTo: http://gateway:8080/webhooks/bank
+    depends_on:
+      test-bank-db:
+        condition: service_healthy
+
+  # Without it, the test bank would forget everything when it is started again, and the ledger would miss that money.
+  test-bank-db:
+    <<: [*database, *can-wait]
+    ports:
+      - "127.0.0.1:15436:5432"
+    environment:
+      <<: *database-environment
+      POSTGRES_USER: bank
+      POSTGRES_PASSWORD: bank
+    volumes:
+      - test-bank-data:/var/lib/postgresql/data
 
   # Takes messages from one service to another, and keeps them while somebody is away. What it is doing can be seen on
   # http://localhost:15672 with the user name "operator" and the same password.
@@ -275,3 +291,4 @@ volumes:
   notifications-data:
   risk-data:
   banking-data:
+  test-bank-data:

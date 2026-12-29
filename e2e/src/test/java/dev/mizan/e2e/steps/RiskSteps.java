@@ -7,9 +7,6 @@ import dev.mizan.e2e.cast.Person;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 
 /** Suspicious wallets, and what is decided about them. */
 public final class RiskSteps {
@@ -19,7 +16,7 @@ public final class RiskSteps {
     /** Otherwise the wallets of all other scenarios would be in the picture as well. */
     @Given("{person} always sees the same suspicious wallets")
     public void alwaysSeesTheSame(Person operator) {
-        operator.startBrowser(browser -> browser.answerAlways(CASES, read("/answers/cases.json")));
+        operator.prepareBrowser(browser -> browser.answerAlways(CASES, Answers.read("cases")));
         eventually(
                 operator.operationsPage(),
                 page -> assertThat(page.suspicionsAbout(FIRST_OF_THEM)).hasSize(1));
@@ -27,7 +24,7 @@ public final class RiskSteps {
 
     @Given("{person} cannot reach the suspicious wallets")
     public void cannotReach(Person operator) {
-        operator.startBrowser(browser -> browser.cutOff(CASES));
+        operator.prepareBrowser(browser -> browser.cutOff(CASES));
     }
 
     @When("{person} confirms the suspicion about the {currency} wallet of {person}")
@@ -54,13 +51,5 @@ public final class RiskSteps {
                 operator.operationsPage(),
                 page -> assertThat(page.suspicionsAbout(owner.wallet(currency).number()))
                         .isEmpty());
-    }
-
-    private static String read(String resource) {
-        try (var content = RiskSteps.class.getResourceAsStream(resource)) {
-            return new String(content.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 }

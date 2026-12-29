@@ -1,0 +1,36 @@
+{
+  "knownUntil": "2030-12-31T21:00:00Z",
+  "accounts": [
+    { "currency": "TRY", "atBank": 53450, "inLedger": 53700, "difference": -250 },
+    { "currency": "EUR", "atBank": 1200.5, "inLedger": 1200.5, "difference": 0 },
+    { "currency": "GBP", "atBank": 0, "inLedger": 0, "difference": 0 },
+    { "currency": "USD", "atBank": 0, "inLedger": 0, "difference": 0 }
+  ],
+  "differences": [
+    {
+      "reference": "0193f000-0000-7000-8000-00000000000a",
+      "currency": "TRY",
+      "atBank": 0,
+      "inLedger": 250,
+      "happenedAt": "2030-12-31T09:00:00Z",
+      "text": null,
+      "walletNumber": "MZ00000000000003",
+      "ownerName": "Barış Demir",
+      "isMissingAtBank": true,
+      "note": null
+    },
+    {
+      "reference": "0193f000-0000-7000-8000-00000000000b",
+      "currency": "TRY",
+      "atBank": -25,
+      "inLedger": 0,
+      "happenedAt": "2030-12-31T09:00:00Z",
+      "text": "Account fee",
+      "walletNumber": null,
+      "ownerName": null,
+      "isMissingAtBank": false,
+      "note": "It was agreed on in the contract"
+    }
+  ],
+  "isExplained": false
+}

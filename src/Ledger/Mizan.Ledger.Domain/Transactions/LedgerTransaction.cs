@@ -1,3 +1,4 @@
+using Mizan.Ledger.Domain.Bank;
 using Mizan.Ledger.Domain.Wallets;
 using Mizan.SharedKernel;
 
@@ -274,6 +275,54 @@ public sealed class LedgerTransaction : AggregateRoot
 
         Wallet FindWallet(Func<LedgerEntry, bool> isMeant) =>
             wallets.Single(wallet => wallet.Id == original.Entries.Single(isMeant).AccountId);
+    }
+
+    /// <summary>
+    /// Undoes a deposit, because the bank does not have the money. Only a statement of the bank can prove that. Whatever else
+    /// has come from there still is there, and would stay there if the ledger said something else.
+    /// </summary>
+    /// <param name="deposit">What was booked.</param>
+    /// <param name="difference">What the bank says about it, if that is something else.</param>
+    /// <param name="settlement">The bank.</param>
+    /// <param name="wallet">Which wallet has got the money.</param>
+    /// <param name="reason">Why the bank does not have it.</param>
+    /// <param name="initiatedBy">Who says so.</param>
+    /// <param name="now">When that is.</param>
+    public static Result<LedgerTransaction> TakeBack(
+        LedgerTransaction deposit,
+        BankDifference? difference,
+        SettlementAccount settlement,
+        Wallet wallet,
+        string reason,
+        Guid initiatedBy,
+        DateTimeOffset now)
+    {
+        if (deposit.Type != TransactionType.Deposit)
+        {
+            return LedgerErrors.NotReversible;
+        }
+
+        if (difference is not { IsMissingAtBank: true } || difference.Reference != deposit.Id)
+        {
+            return BankErrors.NotMissing;
+        }
+
+        var posted = Post(
+            TransactionType.Reversal,
+            deposit.Amount,
+            [new Leg(wallet, -deposit.Amount), new Leg(settlement, deposit.Amount)],
+            reason,
+            initiatedBy,
+            deposit.Id,
+            now);
+
+        if (posted.IsSuccess)
+        {
+            posted.Value.Raise(new DepositTakenBack(
+                Guid.CreateVersion7(now), now, posted.Value.Id, deposit.Amount, wallet.Identity));
+        }
+
+        return posted;
     }
 
     /// <summary>Nothing can be refused any more: the money has already left the wallet.</summary>

@@ -16,6 +16,10 @@ public static class ResultExtensions
     public static Results<NoContent, ProblemHttpResult> ToNoContent(this Result result) =>
         result.IsSuccess ? TypedResults.NoContent() : ToProblem(result.Error);
 
+    /// <summary>For what is only going to happen.</summary>
+    public static Results<Accepted, ProblemHttpResult> ToAccepted(this Result result) =>
+        result.IsSuccess ? TypedResults.Accepted((string?)null) : ToProblem(result.Error);
+
     /// <summary>RFC 9457 problem details, plus a "code" that clients can switch on.</summary>
     private static ProblemHttpResult ToProblem(Error error)
     {

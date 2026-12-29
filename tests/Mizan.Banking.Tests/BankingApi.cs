@@ -23,6 +23,9 @@ public class BankingApi(PostgresServer postgres, BrokerServer rabbit, TestIssuer
 {
     private const string Secret = "secret of the tests";
 
+    /// <summary>From this the bank knows who asks. Several services are tested at the same time.</summary>
+    public string BankKey { get; } = $"key {Guid.NewGuid():N}";
+
     /// <summary>What the ledger is asked to book.</summary>
     public Listener Ledger => field ??= new Listener(Broker, "ledger");
 
@@ -109,7 +112,7 @@ public class BankingApi(PostgresServer postgres, BrokerServer rabbit, TestIssuer
     {
         base.ConfigureWebHost(builder);
         builder.UseSetting("Bank:Address", bank.Address);
-        builder.UseSetting("Bank:ApiKey", FakeBank.ApiKey);
+        builder.UseSetting("Bank:ApiKey", BankKey);
         builder.UseSetting("Bank:PaymentPage", "https://bank.test/pay");
         builder.UseSetting("Bank:ReturnTo", "https://mizan.test/");
         builder.UseSetting("Bank:Secret", Secret);

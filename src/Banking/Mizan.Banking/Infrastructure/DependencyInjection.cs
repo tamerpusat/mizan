@@ -3,6 +3,7 @@ using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Mizan.Banking.Application;
 using Mizan.Banking.Application.Payouts;
+using Mizan.Banking.Application.Statements;
 using Mizan.Banking.Application.TopUps;
 using Mizan.Banking.Domain;
 using OpenTelemetry.Metrics;
@@ -32,7 +33,8 @@ internal static class DependencyInjection
 
         return services
             .AddDesk<PayoutDesk, PayoutWorker>(PayoutsAtOnce)
-            .AddDesk<TopUpDesk, TopUpWorker>(TopUpsAtOnce);
+            .AddDesk<TopUpDesk, TopUpWorker>(TopUpsAtOnce)
+            .AddDesk<StatementDesk, StatementWorker>(atOnce: 1);
     }
 
     private static IServiceCollection AddDesk<TDesk, TWorker>(this IServiceCollection services, int atOnce)

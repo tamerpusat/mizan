@@ -58,6 +58,12 @@ tests:
       # A bank can take a few minutes, too. As if every sample were a minute, so that the test does not get long.
       - series: mizan_payouts_oldest_seconds{service_name="banking"}
         values: 0+60x28 0x52
+      # For a moment the bank knows of a payment that is not in the ledger yet.
+      - series: mizan_bank_differences{service_name="ledger"}
+        values: 0x20 1x30 0x30
+      # As old as it can get if all is well: from midnight to half an hour after the next one.
+      - series: mizan_bank_silence_seconds{service_name="ledger"}
+        values: 87000+15x80
       - series: db_client_connection_count{service_name="ledger", service_instance_id="a", db_client_connection_state="used"}
         values: 85x80
       - series: db_client_connection_count{service_name="ledger", service_instance_id="a", db_client_connection_state="idle"}
@@ -76,6 +82,8 @@ tests:
       - { eval_time: 10m, alertname: MessagesWereGivenUp }
       - { eval_time: 10m, alertname: MessagesCannotBeRead }
       - { eval_time: 7m, alertname: MoneyIsStuck }
+      - { eval_time: 12m, alertname: BankDisagrees }
+      - { eval_time: 20m, alertname: NoStatementFromTheBank }
       - { eval_time: 10m, alertname: ConnectionsRunOut }
       - { eval_time: 10m, alertname: ServiceIsSilent }
 
@@ -244,6 +252,40 @@ tests:
             exp_annotations:
               summary: "Somebody has been waiting for 31m 20s for money that the bank should pay out"
               runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#moneyisstuck
+
+  - name: The bank says something else than the ledger
+    interval: 15s
+    input_series:
+      # Both instances of the ledger look at the same books.
+      - series: mizan_bank_differences{service_name="ledger", service_instance_id="a"}
+        values: 0x8 2x52
+      - series: mizan_bank_differences{service_name="ledger", service_instance_id="b"}
+        values: 0x8 2x52
+    alert_rule_test:
+      # The bank may only have forgotten to report something, which is made up for within seconds.
+      - { eval_time: 12m, alertname: BankDisagrees }
+      - eval_time: 12m30s
+        alertname: BankDisagrees
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Payments about which the bank does not say the same as the ledger: 2"
+              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#bankdisagrees
+
+  - name: A night without a statement
+    interval: 1m
+    input_series:
+      - series: mizan_bank_silence_seconds{service_name="ledger"}
+        values: 93000+60x30
+    alert_rule_test:
+      - { eval_time: 20m, alertname: NoStatementFromTheBank }
+      - eval_time: 21m
+        alertname: NoStatementFromTheBank
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "What the bank has booked in the last 1d 2h 11m 0s has not been compared with the ledger"
+              runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#nostatementfromthebank
 
   - name: One of three instances has used up its connections
     interval: 15s

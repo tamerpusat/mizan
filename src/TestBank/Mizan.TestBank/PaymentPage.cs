@@ -20,6 +20,8 @@ public static class PaymentPage
             ["Closed"] = "Ödemeyi reddetsin",
             ["LosesReport"] = "Ödendiğini bildirmeyi unutsun",
             ["ReportsTwice"] = "Ödendiğini iki kez bildirsin",
+            ["KeepsSilent"] = "Ödendiğini sorulsa da söylemesin",
+            ["OnlyPromises"] = "Ödendi desin ama para gelmesin",
             ["pay"] = "Öde",
             ["cancel"] = "Vazgeç",
             ["invalid"] = "Bu ödeme bağlantısı geçerli değil",
@@ -37,6 +39,8 @@ public static class PaymentPage
             ["Closed"] = "Decline the payment",
             ["LosesReport"] = "Forget to report that it is paid",
             ["ReportsTwice"] = "Report twice that it is paid",
+            ["KeepsSilent"] = "Not say that it is paid, not even when asked",
+            ["OnlyPromises"] = "Say that it is paid, without having the money",
             ["pay"] = "Pay",
             ["cancel"] = "Cancel",
             ["invalid"] = "This payment link is not valid",
@@ -44,7 +48,8 @@ public static class PaymentPage
         },
     };
 
-    private static readonly Habit[] Choices = [Habit.Reliable, Habit.Closed, Habit.LosesReport, Habit.ReportsTwice];
+    private static readonly Habit[] Choices =
+        [Habit.Reliable, Habit.Closed, Habit.LosesReport, Habit.ReportsTwice, Habit.KeepsSilent, Habit.OnlyPromises];
 
     public static string For(PaymentRequest request, string? language) => Page(language, text => $"""
         <h1>{text["title"]}</h1>

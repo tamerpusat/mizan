@@ -8,12 +8,15 @@ import dev.mizan.e2e.browser.Device;
 import dev.mizan.e2e.config.Settings;
 import dev.mizan.e2e.pages.OperationsPage;
 import dev.mizan.e2e.pages.PaymentPage;
+import dev.mizan.e2e.pages.ReconciliationPanel;
 import dev.mizan.e2e.pages.Screen;
 import dev.mizan.e2e.pages.SignInPage;
 import dev.mizan.e2e.pages.WalletsPage;
 import dev.mizan.e2e.text.Money;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -46,6 +49,7 @@ public final class Person implements AutoCloseable {
     private final Supplier<Account> entrance;
 
     private final Map<String, Wallet> wallets = new HashMap<>();
+    private final List<Consumer<Browser>> preparations = new ArrayList<>();
     private Account account;
     private Browser browser;
 
@@ -79,24 +83,28 @@ public final class Person implements AutoCloseable {
         for (var i = 0; i < times; i++) {
             Awaitility.await("The bank should have heard of the wallet")
                     .until(() -> api.startTopUp(account(), wallet, money), Optional::isPresent)
-                    .ifPresent(api::payAtBank);
+                    .ifPresent(paymentPage -> api.payAtBank(paymentPage, bankAccount.code()));
         }
         Awaitility.await("The money should have arrived").until(() -> api.balance(account(), wallet), expected::equals);
+    }
+
+    /** Does something with the browser of this person that has to be done before the first request. */
+    public void prepareBrowser(Consumer<Browser> preparation) {
+        if (browser != null) {
+            throw new IllegalStateException("It is too late, " + name + " has already opened the site.");
+        }
+        preparations.add(preparation);
     }
 
     /** The browser of this person. It opens the site signed in, unless an earlier step came another way. */
     public Browser browser() {
         if (browser == null) {
-            startBrowser(newBrowser -> {});
+            var session = account().session();
+            var started = newBrowser();
+            preparations.forEach(preparation -> preparation.accept(started));
+            started.visitSignedIn(session, settings.language());
         }
         return browser;
-    }
-
-    /** Opens the site signed in, in a browser with something in it that has to be there from the first request on. */
-    public void startBrowser(Consumer<Browser> preparation) {
-        var session = account().session();
-        preparation.accept(newBrowser());
-        browser.visitSignedIn(session, settings.language());
     }
 
     /** Opens the browser without the site, for the steps in which arriving is what matters. */
@@ -128,6 +136,10 @@ public final class Person implements AutoCloseable {
 
     public OperationsPage operationsPage() {
         return new OperationsPage(browser().ui());
+    }
+
+    public ReconciliationPanel reconciliationPanel() {
+        return new ReconciliationPanel(browser().ui());
     }
 
     public Screen screen() {

@@ -1,4 +1,5 @@
 using Mizan.Banking.Domain.Payouts;
+using Mizan.Banking.Domain.Statements;
 using Mizan.Banking.Domain.TopUps;
 
 namespace Mizan.Banking.Domain;
@@ -18,6 +19,10 @@ internal interface IBank
 
     /// <summary>Asks whether a customer has paid.</summary>
     Task<PaymentState> FindPaymentAsync(Guid reference, CancellationToken cancellationToken);
+
+    /// <summary>Asks what the bank has booked on a day. If the day is not over, the answer goes as far as it can.</summary>
+    /// <returns>A statement for each of our accounts.</returns>
+    Task<IReadOnlyList<AccountStatement>> GetStatementsAsync(DateOnly day, CancellationToken cancellationToken);
 }
 
 internal sealed class BankUnavailableException(string message, Exception? innerException = null)

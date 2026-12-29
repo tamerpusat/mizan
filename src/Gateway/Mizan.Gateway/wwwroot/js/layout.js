@@ -49,6 +49,5 @@ export function withdrawalProgress({ followUp }) {
   return h('span', { class: 'hint', 'data-testid': 'withdrawal-progress' }, text);
 }
 
-export const stamp = (isBalanced) =>
-  h('strong', { class: isBalanced ? 'stamp' : 'stamp is-alarm', 'data-testid': 'stamp' },
-    isBalanced ? t('stamp.balanced') : t('stamp.outOfBalance'));
+export const stamp = (isGood, text, testId = 'stamp') =>
+  h('strong', { class: isGood ? 'stamp' : 'stamp is-alarm', 'data-testid': testId }, text);

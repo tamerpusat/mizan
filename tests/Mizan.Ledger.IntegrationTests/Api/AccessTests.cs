@@ -27,6 +27,7 @@ public sealed class AccessTests(LedgerApi api, PostgresServer server, BrokerServ
 
     [Theory]
     [InlineData("GET", "/api/v1/operations/trial-balance")]
+    [InlineData("GET", "/api/v1/operations/bank")]
     [InlineData("GET", "/api/v1/operations/transactions")]
     [InlineData("POST", "/api/v1/operations/wallets/MZ00/freeze")]
     public async Task Customers_cannot_use_the_back_office(string method, string url)

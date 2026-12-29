@@ -19,6 +19,9 @@ public sealed class ContractTests(LedgerApi api) : IClassFixture<LedgerApi>
         var transfer = await (await ayse.TransferAsync(baris, 60)).ReadReceiptAsync();
         await PostAsync($"transactions/{transfer.TransactionId}/reversal", new { Reason = "A mistake" });
         var deposit = await api.DepositAsync(baris, 25.50m);
+        await FollowAsync<RecordStatementMessage>(
+            new { Currency = "TRY", Until = DateTimeOffset.UtcNow, LinesInAll = 0, Lines = Array.Empty<object>() });
+        await TakeBackAsync(deposit);
         var paidOut = await (await ayse.WithdrawAsync(20)).ReadReceiptAsync();
         await FollowAsync<CompleteWithdrawalMessage>(new { paidOut.TransactionId });
         var returned = await (await ayse.WithdrawAsync(30)).ReadReceiptAsync();
@@ -29,6 +32,7 @@ public sealed class ContractTests(LedgerApi api) : IClassFixture<LedgerApi>
         Contract.ShouldBeKeptBy("ledger", new Dictionary<string, ReceivedMessage>
         {
             ["a deposit"] = await HearAsync<MoneyDepositedMessage>(message => message.TransactionId == deposit),
+            ["a deposit that is taken back"] = await HearAsync<DepositTakenBackMessage>(_ => true),
             ["a transfer"] = await HearAsync<MoneyTransferredMessage>(_ => true),
             ["a transfer that is reversed"] = await HearAsync<TransactionReversedMessage>(_ => true),
             ["a withdrawal"] = await api.Banking.HearAsWrittenAsync<WithdrawalRequestedMessage>(_ => true),
@@ -45,6 +49,14 @@ public sealed class ContractTests(LedgerApi api) : IClassFixture<LedgerApi>
             MessageNameAttribute.Of(typeof(T)),
             JsonSerializer.Serialize(message, JsonSerializerOptions.Web),
             DateTimeOffset.UtcNow);
+
+        // As soon as the ledger has heard from the bank that the money is not there.
+        Task TakeBackAsync(Guid deposit) => Eventually.GetAsync(
+            () => backOffice.PostAsJsonAsync(
+                $"/api/v1/operations/transactions/{deposit}/reversal",
+                new { Reason = "It has never come" },
+                TestContext.Current.CancellationToken),
+            response => response.IsSuccessStatusCode);
 
         async Task PostAsync(string url, object? body = null) => (await backOffice.PostAsJsonAsync(
             $"/api/v1/operations/{url}", body, TestContext.Current.CancellationToken)).EnsureSuccessStatusCode();

@@ -23,6 +23,7 @@ await app.MigrateDatabaseAsync();
 
 app.UseServiceDefaults();
 app.MapTopUps();
+app.MapStatements();
 app.MapBankWebhook();
 
 await app.RunAsync();

@@ -8,6 +8,12 @@ namespace Mizan.Notifications.Application.Messages;
 [MessageName("ledger.events.money-deposited.v1")]
 internal sealed record MoneyDeposited(decimal Amount, string Currency, Reader To);
 
+/// <param name="Amount">How much was taken out of the wallet again.</param>
+/// <param name="Currency">The currency of the wallet.</param>
+/// <param name="From">Who has lost it, because the bank does not have the money.</param>
+[MessageName("ledger.events.deposit-taken-back.v1")]
+internal sealed record DepositTakenBack(decimal Amount, string Currency, Reader From);
+
 [MessageName("ledger.events.money-transferred.v1")]
 internal sealed record MoneyTransferred(decimal Amount, string Currency, Counterparty From, Reader To);
 

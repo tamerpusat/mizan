@@ -51,7 +51,8 @@ public final class Vocabulary {
     }
 
     @ParameterType("pays|finds out that the account is closed|loses its first answer|forgets to report what it has done"
-            + "|reports everything twice|says that the account is somebody else's")
+            + "|reports everything twice|says that the account is somebody else's|pays twice"
+            + "|never says that it has got the money|says that it has got money that never comes")
     public BankAccount habit(String words) {
         return BankAccount.atBankThat(words);
     }

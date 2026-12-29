@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Mizan.Database;
 using Mizan.Ledger.Application.Operations;
 using Mizan.Ledger.Application.Wallets;
+using Mizan.Ledger.Domain.Bank;
 using Mizan.Ledger.Domain.Transactions;
 using Mizan.Ledger.Domain.Users;
 using Mizan.Ledger.Domain.Wallets;
@@ -23,6 +24,8 @@ public static class DependencyInjection
         services.AddScoped<IIdempotencyStore, IdempotencyStore>();
         services.AddScoped<IWalletQueries, WalletQueries>();
         services.AddScoped<IOperationsQueries, OperationsQueries>();
+        services.AddScoped<IBankBooks, BankBooks>();
+        services.AddHostedService<BankMonitor>();
 
         return services;
     }

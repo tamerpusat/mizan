@@ -22,6 +22,7 @@ import org.openqa.selenium.bidi.browsingcontext.CaptureScreenshotParameters.Orig
 import org.openqa.selenium.bidi.module.LogInspector;
 import org.openqa.selenium.bidi.module.Network;
 import org.openqa.selenium.bidi.network.AddInterceptParameters;
+import org.openqa.selenium.bidi.network.BaseParameters;
 import org.openqa.selenium.bidi.network.BytesValue;
 import org.openqa.selenium.bidi.network.Header;
 import org.openqa.selenium.bidi.network.InterceptPhase;
@@ -122,7 +123,7 @@ public final class Browser implements AutoCloseable {
     public void loseNextAnswerFrom(String path) {
         var network = new Network(driver);
         network.onResponseStarted(response -> {
-            if (response.isBlocked()) {
+            if (isHeldBack(response, path)) {
                 response.getIntercepts().forEach(network::removeIntercept);
                 network.failRequest(response.getRequest().getRequestId());
             }
@@ -141,7 +142,7 @@ public final class Browser implements AutoCloseable {
         var left = new AtomicInteger(count);
         var latest = new AtomicReference<>(Instant.EPOCH);
         network.onBeforeRequestSent(request -> {
-            if (request.isBlocked()) {
+            if (isHeldBack(request, path)) {
                 var now = Instant.now();
                 var hasWaited = latest.getAndSet(now).isBefore(now.minus(AT_ONCE));
                 if (hasWaited && left.decrementAndGet() == 0) {
@@ -179,7 +180,7 @@ public final class Browser implements AutoCloseable {
     private Runnable answerInsteadOfServer(String path, UnaryOperator<ProvideResponseParameters> answer) {
         var network = new Network(driver);
         network.onBeforeRequestSent(request -> {
-            if (request.isBlocked()) {
+            if (isHeldBack(request, path)) {
                 network.provideResponse(answer.apply(
                         new ProvideResponseParameters(request.getRequest().getRequestId())));
             }
@@ -187,6 +188,12 @@ public final class Browser implements AutoCloseable {
         var intercept = network.addIntercept(new AddInterceptParameters(InterceptPhase.BEFORE_REQUEST_SENT)
                 .urlPattern(new UrlPattern().pathname(path)));
         return () -> network.removeIntercept(intercept);
+    }
+
+    /** Whoever holds back one path also hears of what others hold back, and must leave that to them. */
+    private static boolean isHeldBack(BaseParameters event, String path) {
+        return event.isBlocked()
+                && URI.create(event.getRequest().getUrl()).getPath().equals(path);
     }
 
     private static Header header(String name, String value) {

@@ -42,7 +42,7 @@ async function send(method, path, { body, idempotencyKey } = {}) {
     throw new ApiError(idempotencyKey ? 'Network.PaymentUnconfirmed' : 'Network.Unreachable');
   }
 
-  if (response.ok) return response.status === 204 ? null : response.json();
+  if (response.ok) return [202, 204].includes(response.status) ? null : response.json();
 
   if (response.status === 401 && user && user === session.user) session.expire();
   if (response.status === 429) throw new ApiError('Network.TooManyAttempts');
@@ -73,6 +73,9 @@ export const api = {
   notifications: () => send('GET', '/notifications'),
 
   trialBalance: () => send('GET', '/operations/trial-balance'),
+  bank: () => send('GET', '/operations/bank'),
+  askBank: () => send('POST', '/bank/statement'),
+  explain: (reference, note) => send('POST', `/operations/bank/differences/${reference}/explanation`, { body: { note } }),
   transactions: (walletNumber) => send('GET', `/operations/transactions?${query({ limit: 20, walletNumber })}`),
   reverse: (transactionId, reason) =>
     send('POST', `/operations/transactions/${transactionId}/reversal`, { body: { reason } }),

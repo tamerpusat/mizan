@@ -10,14 +10,13 @@ namespace Mizan.Banking.Tests;
 
 /// <summary>
 /// A bank that does what a test tells it to, and remembers what it was asked. If it was told nothing, it says "pending" to
-/// every order, and knows of no payment.
+/// every order, knows of no payment, and has no statement.
 /// </summary>
 public sealed class FakeBank : IAsyncLifetime
 {
-    public const string ApiKey = "key of the tests";
-
     private readonly ConcurrentQueue<Received> _received = new();
     private readonly ConcurrentQueue<Guid> _askedAbout = new();
+    private readonly ConcurrentQueue<(string Key, DateOnly Day)> _askedForStatement = new();
     private readonly ConcurrentDictionary<string, Queue<Answer>> _answers = new();
     private WebApplication? _app;
 
@@ -75,18 +74,30 @@ public sealed class FakeBank : IAsyncLifetime
             _askedAbout.Enqueue(reference);
             await NextAnswer(reference.ToString(), otherwise: Write(HttpStatusCode.NotFound, "{}"))(http);
         });
+        _app.MapGet("/v1/statements/{day}", async (DateOnly day, HttpContext http) =>
+        {
+            var key = http.Request.Headers.Authorization.ToString().Replace("Bearer ", string.Empty, StringComparison.Ordinal);
+            _askedForStatement.Enqueue((key, day));
+            await NextAnswer(key, otherwise: Write(HttpStatusCode.NotFound, "{}"))(http);
+        });
         await _app.StartAsync();
     }
 
     /// <summary>
-    /// What it says to the orders for an account, or to questions about a payment, one after the other. It stays with the
-    /// last one.
+    /// What it says to the orders for an account, or to questions about a payment or a statement, one after the other. It
+    /// stays with the last one.
     /// </summary>
-    /// <param name="about">The number of the account, or the reference of the payment.</param>
+    /// <param name="about">
+    /// The number of the account, the reference of the payment, or the key of the service that asks for a statement.
+    /// </param>
     /// <param name="answers">Its answers.</param>
     public void WillAnswer(string about, params Answer[] answers) => _answers[about] = new Queue<Answer>(answers);
 
     public int CountQuestionsAbout(Guid payment) => _askedAbout.Count(reference => reference == payment);
+
+    /// <summary>For which days a service has wanted to have the statement.</summary>
+    public IReadOnlyList<DateOnly> StatementsAskedForBy(string key) =>
+        [.. _askedForStatement.Where(asked => asked.Key == key).Select(asked => asked.Day)];
 
     public IReadOnlyList<Received> OrdersFor(string iban) => [.. _received.Where(received => received.Iban == iban)];
 

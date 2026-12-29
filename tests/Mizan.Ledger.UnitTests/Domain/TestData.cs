@@ -1,3 +1,4 @@
+using Mizan.Ledger.Domain.Bank;
 using Mizan.Ledger.Domain.Transactions;
 using Mizan.Ledger.Domain.Wallets;
 
@@ -37,6 +38,10 @@ internal static class TestData
             riskRequestedAt: null,
             Now);
     }
+
+    /// <summary>What the comparison finds if the bank does not have the money.</summary>
+    public static BankDifference MissingAtBank(LedgerTransaction deposit) =>
+        new(deposit.Id, AtBank: Money.Zero(deposit.Amount.Currency), InLedger: deposit.Amount);
 
     public static Result<LedgerTransaction> Transfer(
         Wallet source, Wallet destination, decimal amount, decimal alreadySent = 0) =>

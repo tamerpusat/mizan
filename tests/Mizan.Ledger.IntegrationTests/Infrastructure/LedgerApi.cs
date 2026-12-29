@@ -78,6 +78,7 @@ public class LedgerApi(PostgresServer server, BrokerServer brokerServer) : WebAp
         builder.UseSetting("ConnectionStrings:Broker", _broker.ConnectionStringFor("ledger"));
         builder.UseSetting("Database:MigrateOnStartup", "true");
         builder.UseSetting("Tokens:SigningKey", TestKey.New());
+        builder.UseSetting("Bank:ClockTolerance", "00:00:00");
         builder.UseSetting("Operator:Email", OperatorEmail);
         builder.UseSetting("Operator:Password", Password);
         builder.UseSetting("Logging:LogLevel:Default", "Warning");

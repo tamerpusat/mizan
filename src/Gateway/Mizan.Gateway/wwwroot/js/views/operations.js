@@ -1,26 +1,48 @@
 import { api, ApiError } from '../api.js';
 import { h, keyedList } from '../dom.js';
-import { clearMessages, field, formMessage, onSubmit, refuse, showSuccess, walletNumberField } from '../forms.js';
+import { clearMessages, formMessage, onSubmit, refuse, showSuccess, walletNumberField } from '../forms.js';
 import { formatAmount, formatMoment, formatMoney, formatTime, formatWalletNumber } from '../format.js';
 import { t } from '../i18n.js';
 import { columns, page, sheet, stamp, withdrawalProgress } from '../layout.js';
 import { autoRefresh } from '../refresh.js';
+import { bankSection } from './bank.js';
 import { casesSection } from './cases.js';
+import { reasonDialog } from './reason-dialog.js';
 
 /** The back office: proof that the books balance, and the tools to put a mistake right. */
 export function operationsView() {
   const trialBalance = trialBalanceSection();
-  const dialog = reversalDialog(async () => { await Promise.all([trialBalance.refresh(), transactions.refresh()]); });
-  const transactions = transactionSection(dialog.open);
+  const bank = bankSection(refresh);
   const cases = casesSection();
+  const reversal = reasonDialog('reversal', {
+    title: t('reversal.title'),
+    input: { label: t('field.reason'), name: 'reason', maxlength: '140' },
+    submit: t('reversal.submit'),
+  });
+  const transactions = transactionSection(({ transactionId, amount, currency }) =>
+    reversal.open(t('reversal.text', { amount: formatMoney(amount, currency) }), async (reason) => {
+      await api.reverse(transactionId, reason);
+      await refresh();
+    }));
 
-  trialBalance.refresh();
-  transactions.refresh();
+  /** Whoever moves money wants to see that the books still balance. */
+  function refresh() {
+    return Promise.all([trialBalance.refresh(), transactions.refresh()]);
+  }
+
+  refresh();
   return {
     title: t('operations.title'),
     element: page(
-      transactions.notice, trialBalance.element, cases.element, transactions.element, freezeForm(), dialog.element),
+      transactions.notice,
+      trialBalance.element,
+      bank.element,
+      cases.element,
+      transactions.element,
+      freezeForm(),
+      reversal.element),
     stop() {
+      bank.stop();
       transactions.stop();
       cases.stop();
     },
@@ -38,7 +60,7 @@ function trialBalanceSection() {
     try {
       const { lines, isBalanced, calculatedAt } = await api.trialBalance();
       showLines(lines);
-      verdict.replaceChildren(stamp(isBalanced));
+      verdict.replaceChildren(stamp(isBalanced, isBalanced ? t('stamp.balanced') : t('stamp.outOfBalance')));
       status.textContent = t('operations.calculated', { time: formatTime(calculatedAt) });
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
@@ -156,8 +178,10 @@ function stateOf(transaction, onReverse) {
   switch (transaction.type) {
     case 'Transfer':
       return transaction.followUp
-        ? h('span', { class: 'hint', 'data-testid': 'is-reversed' }, t('reversal.isDone'))
+        ? isReversed()
         : h('button', { class: 'link', type: 'button', 'data-testid': 'reverse', onclick: () => onReverse(transaction) }, t('reversal.action'));
+    case 'Deposit':
+      return transaction.followUp ? isReversed() : null;
     case 'Withdrawal':
       return withdrawalProgress(transaction);
     default:
@@ -165,37 +189,7 @@ function stateOf(transaction, onReverse) {
   }
 }
 
-function reversalDialog(onReversed) {
-  let transaction = null;
-
-  const question = h('p', {});
-  const form = h('form', {},
-    h('h2', { id: 'reversal-title' }, t('reversal.title')),
-    question,
-    field({ label: t('field.reason'), name: 'reason', maxlength: '140', autocomplete: 'off', 'data-testid': 'reversal-reason' }),
-    h('div', { class: 'actions' },
-      h('button', { class: 'button', 'data-testid': 'reversal-submit' }, t('reversal.submit')),
-      h('button', { class: 'button is-quiet', type: 'button', onclick: () => element.close() }, t('reversal.cancel'))),
-    formMessage('reversal-message'));
-  const element = h('dialog', { 'aria-labelledby': 'reversal-title', 'data-testid': 'reversal-dialog' }, form);
-
-  onSubmit(form, async ({ reason }) => {
-    await api.reverse(transaction.transactionId, reason);
-    element.close();
-    await onReversed();
-  });
-
-  return {
-    element,
-    open(selected) {
-      transaction = selected;
-      question.textContent = t('reversal.text', { amount: formatMoney(selected.amount, selected.currency) });
-      form.reset();
-      clearMessages(form);
-      element.showModal();
-    },
-  };
-}
+const isReversed = () => h('span', { class: 'hint', 'data-testid': 'is-reversed' }, t('reversal.isDone'));
 
 function freezeForm() {
   const form = h('form', { class: 'slip' },

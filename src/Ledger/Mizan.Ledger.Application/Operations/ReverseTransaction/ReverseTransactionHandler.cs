@@ -1,4 +1,5 @@
 using Mizan.Ledger.Application.Payments;
+using Mizan.Ledger.Domain.Bank;
 using Mizan.Ledger.Domain.Transactions;
 using Mizan.Ledger.Domain.Wallets;
 using Mizan.SharedKernel;
@@ -11,7 +12,7 @@ namespace Mizan.Ledger.Application.Operations.ReverseTransaction;
 /// by the business rule itself.
 /// </summary>
 internal sealed class ReverseTransactionHandler(
-    IWalletRepository wallets, ILedgerRepository ledger, ICurrentUser currentUser, TimeProvider clock)
+    IWalletRepository wallets, ILedgerRepository ledger, IBankBooks bank, ICurrentUser currentUser, TimeProvider clock)
     : ICommandHandler<ReverseTransactionCommand, TransactionReceipt>
 {
     public async Task<Result<TransactionReceipt>> Handle(
@@ -33,8 +34,9 @@ internal sealed class ReverseTransactionHandler(
             return LedgerErrors.AlreadyReversed;
         }
 
-        var posted = LedgerTransaction.Reverse(
-            original, affected, command.Reason, currentUser.Id, clock.GetUtcNow());
+        var posted = original.Type == TransactionType.Deposit
+            ? await TakeBackAsync(original, affected.Single(), command.Reason, cancellationToken)
+            : LedgerTransaction.Reverse(original, affected, command.Reason, currentUser.Id, clock.GetUtcNow());
         if (posted.IsFailure)
         {
             return posted.Error;
@@ -47,5 +49,14 @@ internal sealed class ReverseTransactionHandler(
         }
 
         return TransactionReceipt.For(posted.Value);
+    }
+
+    private async Task<Result<LedgerTransaction>> TakeBackAsync(
+        LedgerTransaction deposit, Wallet wallet, string reason, CancellationToken cancellationToken)
+    {
+        var difference = await bank.FindDifferenceAsync(deposit.Id, cancellationToken);
+        var accounts = await ledger.GetHouseAccountsAsync(deposit.Amount.Currency, cancellationToken);
+        return LedgerTransaction.TakeBack(
+            deposit, difference, accounts.Settlement, wallet, reason, currentUser.Id, clock.GetUtcNow());
     }
 }

@@ -1,7 +1,9 @@
 using Mizan.Banking.Application.Messages;
 using Mizan.Banking.Application.Payouts;
+using Mizan.Banking.Application.Statements;
 using Mizan.Banking.Application.TopUps;
 using Mizan.Banking.Domain.Payouts;
+using Mizan.Banking.Domain.Statements;
 using Mizan.Banking.Domain.TopUps;
 using Mizan.Banking.Domain.Wallets;
 using Mizan.Database;
@@ -20,5 +22,7 @@ internal static class DependencyInjection
             .AddScoped<ITopUpRepository, TopUpRepository>()
             .AddScoped<ITopUpQueue, TopUpQueue>()
             .AddScoped<IWalletDirectory, WalletDirectory>()
+            .AddScoped<IBankDays, BankDays>()
+            .AddScoped<IStatementQueue, StatementQueue>()
             .AddHostedService<PayoutMonitor>();
 }

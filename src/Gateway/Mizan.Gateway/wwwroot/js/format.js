@@ -25,6 +25,10 @@ export function formatMoment(value) {
 
 export const formatTime = (value) => format('time', new Date(value));
 
+/** For what was today, the seconds say more than the date. */
+export const formatRecent = (value) =>
+  new Date(value).toDateString() === new Date().toDateString() ? formatTime(value) : formatMoment(value);
+
 /** Groups a wallet number in fours, the way it is easiest to read out. */
 export const formatWalletNumber = (value) => value.replace(/(.{4})(?=.)/g, '$1 ');
 

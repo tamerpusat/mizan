@@ -18,7 +18,9 @@ public sealed class PaymentLinkTests : IDisposable
 
     private readonly WebApplicationFactory<testBank::Mizan.TestBank.Bank> _bank =
         new WebApplicationFactory<testBank::Mizan.TestBank.Bank>()
-            .WithWebHostBuilder(builder => builder.UseSetting("Bank:Secret", Secret));
+            .WithWebHostBuilder(builder => builder
+                .UseSetting("Bank:Secret", Secret)
+                .UseSetting("ConnectionStrings:Journal", string.Empty));
 
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
 

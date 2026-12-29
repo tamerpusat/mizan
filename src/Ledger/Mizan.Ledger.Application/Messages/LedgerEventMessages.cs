@@ -13,6 +13,11 @@ public sealed record MoneyDepositedMessage(Guid TransactionId, decimal Amount, s
 public sealed record MoneyTransferredMessage(
     Guid TransactionId, decimal Amount, string Currency, WalletInMessage From, WalletInMessage To);
 
+/// <param name="From">Out of which wallet the money was taken again, because the bank does not have it.</param>
+[MessageName("ledger.events.deposit-taken-back.v1")]
+public sealed record DepositTakenBackMessage(
+    Guid TransactionId, decimal Amount, string Currency, WalletInMessage From);
+
 /// <param name="From">Who had to give the money back.</param>
 /// <param name="To">Who has got it back.</param>
 [MessageName("ledger.events.transaction-reversed.v1")]

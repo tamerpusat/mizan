@@ -24,6 +24,15 @@ public enum Habit
 
     /// <summary>…0006: refuses the order at once, because the account is in somebody else's name.</summary>
     ChecksName,
+
+    /// <summary>…0007: pays twice. Its report does not say so, but its statement does.</summary>
+    PaysTwice,
+
+    /// <summary>Has got the money, and says so to nobody. It only stands on the statement.</summary>
+    KeepsSilent,
+
+    /// <summary>Says that it has got the money. But on the statement there is nothing.</summary>
+    OnlyPromises,
 }
 
 public static class Habits
@@ -35,6 +44,7 @@ public static class Habits
         "0004" => Habit.LosesReport,
         "0005" => Habit.ReportsTwice,
         "0006" => Habit.ChecksName,
+        "0007" => Habit.PaysTwice,
         _ => Habit.Reliable,
     };
 }

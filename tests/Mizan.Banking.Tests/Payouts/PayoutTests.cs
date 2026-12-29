@@ -30,7 +30,7 @@ public sealed class PayoutTests(BankingApi api, FakeBank bank) : IClassFixture<B
             api.ReceiveAsync);
 
         var received = await WaitForOrderAsync(Iban);
-        received.Authorization.ShouldBe($"Bearer {FakeBank.ApiKey}");
+        received.Authorization.ShouldBe($"Bearer {api.BankKey}");
         received.Order.GetRawText().ShouldBe(
             $$"""{"reference":"{{Withdrawal}}","amount":60.50,"currency":"TRY","iban":"{{Iban}}","name":"Ay\u015Fe Y\u0131lmaz"}""");
     }

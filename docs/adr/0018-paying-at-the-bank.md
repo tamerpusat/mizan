@@ -34,7 +34,8 @@ sequenceDiagram
 - **Money that has arrived is always booked.** Also if the wallet has been frozen in the meantime, or if nobody expected it
   any more. And it is booked once: the deposit in the ledger has the same id as the payment at the bank.
 - **An operator can only reverse transfers between customers.** Until now, a deposit could be reversed too. But the money
-  is at the bank, and stays there whatever the ledger says. It has to leave the same way that it came: as a withdrawal.
+  is at the bank, and stays there whatever the ledger says. It has to leave the same way that it came: as a withdrawal. The
+  only exception is money that the bank turns out [not to have](0019-the-books-of-the-bank.md).
 - **The service for the banks knows the wallets itself.** It hears from the ledger whom a wallet belongs to and whether it is
   frozen, and only the latest news counts, in whatever order they arrive. A migration of the ledger tells it about the
   wallets that were there before.

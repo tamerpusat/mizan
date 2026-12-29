@@ -26,6 +26,9 @@ public sealed class EventPublisher(IMessageSender messages)
         MoneyDeposited deposited => new MoneyDepositedMessage(
             deposited.TransactionId, deposited.Amount.Amount, deposited.Amount.Currency.Code, From(deposited.To)),
 
+        DepositTakenBack taken => new DepositTakenBackMessage(
+            taken.TransactionId, taken.Amount.Amount, taken.Amount.Currency.Code, From(taken.From)),
+
         MoneyTransferred transferred => new MoneyTransferredMessage(
             transferred.TransactionId,
             transferred.Amount.Amount,

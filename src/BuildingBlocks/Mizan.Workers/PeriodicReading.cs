@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Mizan.Workers;
 
 /// <summary>
-/// Looks every ten seconds how much is waiting somewhere, so that gauges can report it. Those who do the work cannot do
+/// Looks again and again how much is waiting somewhere, so that gauges can report it. Those who do the work cannot do
 /// that themselves: one that has stopped would report nothing at all, and that is exactly when somebody should be told.
 /// </summary>
 /// <typeparam name="T">What there is to see at one moment.</typeparam>
@@ -14,10 +14,10 @@ public abstract partial class PeriodicReading<T>(IServiceScopeFactory scopes, Ti
     : BackgroundService
     where T : class
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
-
     /// <summary>Null while it is unknown. No figure is better than one that is out of date.</summary>
     private volatile T? _latest;
+
+    protected virtual TimeSpan Interval => TimeSpan.FromSeconds(10);
 
     protected abstract Task<T> ReadAsync(IServiceProvider services, CancellationToken cancellationToken);
 

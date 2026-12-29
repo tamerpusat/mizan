@@ -2,6 +2,8 @@ using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Mizan.Hosting.Http;
 using Mizan.Hosting.Security;
+using Mizan.Ledger.Application.Operations.CompareWithBank;
+using Mizan.Ledger.Application.Operations.ExplainDifference;
 using Mizan.Ledger.Application.Operations.GetRecentTransactions;
 using Mizan.Ledger.Application.Operations.GetTrialBalance;
 using Mizan.Ledger.Application.Operations.ReverseTransaction;
@@ -24,6 +26,14 @@ internal static class OperationsEndpoints
         group.MapGet("/trial-balance", GetTrialBalanceAsync)
             .WithSummary("Recalculate the ledger and prove that it balances");
 
+        group.MapGet("/bank", CompareWithBankAsync)
+            .WithSummary("Compare the ledger with what the bank has booked");
+
+        group.MapPost("/bank/differences/{reference:guid}/explanation", ExplainAsync)
+            .WithSummary("Write down why the bank says something else, so that nobody has to find it out again")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapGet("/transactions", GetRecentTransactionsAsync)
             .WithSummary("List the latest transactions of all customers, or of one wallet")
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -31,6 +41,7 @@ internal static class OperationsEndpoints
 
         group.MapPost("/transactions/{transactionId:guid}/reversal", ReverseAsync)
             .WithSummary("Undo a transaction by posting its mirror image")
+            .WithDescription("That can be a transfer between two customers, or a deposit that the bank does not have.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
@@ -51,6 +62,14 @@ internal static class OperationsEndpoints
         ISender sender, CancellationToken cancellationToken) =>
         (await sender.Send(new GetTrialBalanceQuery(), cancellationToken)).ToOk();
 
+    private static async Task<Results<Ok<BankComparison>, ProblemHttpResult>> CompareWithBankAsync(
+        ISender sender, CancellationToken cancellationToken) =>
+        (await sender.Send(new CompareWithBankQuery(), cancellationToken)).ToOk();
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> ExplainAsync(
+        Guid reference, ExplanationRequest request, ISender sender, CancellationToken cancellationToken) =>
+        (await sender.Send(new ExplainDifferenceCommand(reference, request.Note), cancellationToken)).ToNoContent();
+
     private static async Task<Results<Ok<IReadOnlyList<TransactionOverview>>, ProblemHttpResult>> GetRecentTransactionsAsync(
         ISender sender, CancellationToken cancellationToken, int limit = 20, string? walletNumber = null) =>
         (await sender.Send(new GetRecentTransactionsQuery(limit, walletNumber), cancellationToken)).ToOk();
@@ -68,4 +87,6 @@ internal static class OperationsEndpoints
         (await sender.Send(new SetWalletStatusCommand(walletNumber, WalletStatus.Active), cancellationToken)).ToNoContent();
 
     internal sealed record ReversalRequest(string Reason);
+
+    internal sealed record ExplanationRequest(string Note);
 }

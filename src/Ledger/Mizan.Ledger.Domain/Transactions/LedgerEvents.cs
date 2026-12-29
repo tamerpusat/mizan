@@ -26,6 +26,10 @@ public sealed record WithdrawalCompleted(
 public sealed record WithdrawalReturned(
     Guid EventId, DateTimeOffset OccurredAt, Guid TransactionId, Money Amount, WalletIdentity From, string Reason) : IDomainEvent;
 
+/// <param name="From">Out of which wallet the money was taken again, because the bank does not have it.</param>
+public sealed record DepositTakenBack(
+    Guid EventId, DateTimeOffset OccurredAt, Guid TransactionId, Money Amount, WalletIdentity From) : IDomainEvent;
+
 /// <param name="From">Who had to give the money back.</param>
 /// <param name="To">Who has got it back.</param>
 public sealed record TransactionReversed(

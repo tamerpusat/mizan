@@ -96,6 +96,28 @@ groups:
           summary: "Somebody has been waiting for {{ $value | humanizeDuration }} for money that the bank should pay out"
           runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#moneyisstuck
 
+      # A payment that the bank has forgotten to report is booked as soon as its statement is there. Whatever is still
+      # different after ten minutes will not come right on its own.
+      - alert: BankDisagrees
+        expr: max(mizan_bank_differences) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Payments about which the bank does not say the same as the ledger: {{ $value }}"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#bankdisagrees
+
+      # Half an hour after midnight the bank is asked what it has booked on the day before. So this never gets much older than
+      # a day, unless the bank or somebody on the way to it is away.
+      - alert: NoStatementFromTheBank
+        expr: max(mizan_bank_silence_seconds) > 26 * 3600
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "What the bank has booked in the last {{ $value | humanizeDuration }} has not been compared with the ledger"
+          runbook_url: https://github.com/tamerpusat/mizan/blob/main/docs/runbook.md#nostatementfromthebank
+
       - alert: ConnectionsRunOut
         expr: |
           max by (service_name, service_instance_id) (db_client_connection_count{db_client_connection_state="used"})

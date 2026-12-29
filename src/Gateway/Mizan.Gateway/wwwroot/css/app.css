@@ -599,11 +599,13 @@ tfoot .number {
   padding-top: 1rem;
 }
 
+.bank,
 .cases,
 .transactions {
   margin-top: 1.5rem;
 }
 
+.bank,
 .cases {
   display: grid;
   gap: 0.75rem;
@@ -612,6 +614,15 @@ tfoot .number {
 
 .decision {
   gap: 0.5rem;
+}
+
+/* What somebody has found out, and written next to it. */
+.note {
+  border-left: 3px solid var(--rule);
+  display: block;
+  margin-top: 0.35rem;
+  overflow-wrap: anywhere;
+  padding-left: 0.6rem;
 }
 
 .decision .actions {
@@ -706,22 +717,28 @@ dialog::backdrop {
     padding-inline: 0.65rem;
   }
 
+  /* The last column is the one that matters, so it must not be the one that is cut off. */
+  .bank .printout th,
+  .bank .printout td {
+    padding-inline: 0.4rem;
+  }
+
   .statement .moment {
     white-space: normal;
   }
 
   /* Somebody has to decide about these, so the buttons must not hide at the end of a long line. */
-  .cases thead {
+  .to-decide thead {
     display: none;
   }
 
-  .cases tr {
+  .to-decide tr {
     display: grid;
     gap: 0.5rem;
     padding: 0.9rem 0.65rem;
   }
 
-  .cases td {
+  .to-decide td {
     padding: 0;
   }
 
@@ -756,7 +773,8 @@ dialog::backdrop {
     animation: press 0.22s 1.75s ease-out both;
   }
 
-  .trial-balance .stamp {
+  .trial-balance .stamp,
+  .bank .stamp {
     animation: press 0.22s ease-out both;
   }
 }

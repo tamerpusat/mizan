@@ -15,7 +15,7 @@ public static class Endpoints
                 : Results.Unauthorized();
         });
 
-        api.MapPost("/transfers", (TransferOrder order, HttpContext context, Bank bank) =>
+        api.MapPost("/transfers", async (TransferOrder order, HttpContext context, Bank bank) =>
         {
             var habit = Habits.Of(order.Iban);
             if (habit == Habit.ChecksName)
@@ -23,7 +23,7 @@ public static class Endpoints
                 return Results.UnprocessableEntity(new Transfer(order.Reference, "rejected", "BE01"));
             }
 
-            var (transfer, isNew) = bank.Order(order);
+            var (transfer, isNew) = await bank.OrderAsync(order);
             if (isNew && habit == Habit.LosesAnswer)
             {
                 context.Abort();
@@ -33,8 +33,17 @@ public static class Endpoints
             return isNew ? Results.Json(transfer, statusCode: StatusCodes.Status201Created) : Results.Ok(transfer);
         });
 
-        api.MapGet("/payments/{reference:guid}", (Guid reference, Bank bank) =>
-            bank.FindPayment(reference) is { } payment ? Results.Ok(payment) : Results.NotFound());
+        api.MapGet("/payments/{reference:guid}", async (Guid reference, Bank bank) =>
+            await bank.FindPaymentAsync(reference) is { } payment ? Results.Ok(payment) : Results.NotFound());
+
+        api.MapGet("/statements/{day}", async (DateOnly day, Bank bank, TimeProvider clock) =>
+        {
+            // Before looking into the books. Otherwise something could be missing that was written down in the meantime.
+            var now = clock.GetUtcNow();
+            return Statement.Of(day, await bank.GetMovementsAsync(), now) is { } statement
+                ? Results.Text($"{statement.Declaration}{statement}", "application/xml")
+                : Results.NotFound();
+        });
     }
 
     /// <summary>For people. What they have to pay stands in the link, and nobody but the recipient can have made it.</summary>
@@ -54,12 +63,8 @@ public static class Endpoints
 
             var form = await request.ReadFormAsync();
             var habit = Enum.TryParse<Habit>(form["habit"], out var chosen) ? chosen : Habit.Reliable;
-            var isPaid = form["decision"] == "pay" && habit != Habit.Closed;
-            bank.Settle(
-                isPaid
-                    ? new Payment(payment.Reference, "succeeded")
-                    : new Payment(payment.Reference, "failed", form["decision"] == "pay" ? "AM04" : "DS02"),
-                habit);
+            var failure = form["decision"] != "pay" ? "DS02" : habit == Habit.Closed ? "AM04" : null;
+            await bank.SettleAsync(payment, failure, habit);
 
             // The browser asks for the next page with GET, so reloading that one does not pay again.
             return Results.Redirect(payment.Return, permanent: false, preserveMethod: false);
